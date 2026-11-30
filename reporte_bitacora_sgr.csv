@@ -1,0 +1,51 @@
+﻿SISTEMA DE GESTION DE RESULTADOS (SGR) - ILUSTRE MUNICIPALIDAD DE LA SERENA
+﻿Fecha y Hora de Generacion:;25/11/2026 00:17:05;Delegacion:;Compañías;Trimestre:;Trimestre 4 (2026)
+﻿
+﻿Fecha y Hora;Usuario;Modulo;Accion;Detalle
+﻿25/11/2026 02:30;Administrador General SGR;Verificación;Dictamen: Solicitud de Antecedentes;Actividad AC-0006 pasó de 'Pendiente de Revisión' a 'Solicitud de Antecedentes'. Obs: falta evidencia
+﻿25/11/2026 02:27;Administrador General SGR;Gestiones Sociales;Ingreso de Caso;Se ingresó el caso social GS-0001 para el vecino 10014136-1.
+﻿25/11/2026 02:24;Administrador General SGR;Actividades;Registro de Actividad;Se registró la actividad AC-0006 asociada a la meta MT-001
+﻿25/11/2026 00:56;Administrador General SGR;Metas e Indicadores;Asignación de Meta;Meta MT-001 asignada a Benjamin Plaza (Obj: 40, Pond: 10%).
+﻿23/11/2026 16:40;Administrador General SGR;Seguridad;Inicio de Sesión;Ingreso exitoso al SGR
+﻿23/11/2026 16:39;Benjamin Plaza;Seguridad;Envío Código Recuperación;Se envió código de verificación al correo benjariveraleiva@gmail.com.
+﻿23/11/2026 16:36;Said Slaibe;Seguridad;Inicio de Sesión;Ingreso exitoso al SGR
+﻿23/11/2026 16:07;Said Slaibe;Seguridad;Inicio de Sesión;Ingreso exitoso al SGR
+﻿23/11/2026 16:01;Lucia Leiva;Seguridad;Inicio de Sesión;Ingreso exitoso al SGR
+﻿23/11/2026 16:01;Said Slaibe;Verificación;Dictamen: Aprobada y Pondera;Actividad AC-0005 pasó de 'Pendiente de Revisión' a 'Aprobada y Pondera'. Actividad cerrada automáticamente. Obs: Sin observaciones
+﻿23/11/2026 16:00;Said Slaibe;Seguridad;Inicio de Sesión;Ingreso exitoso al SGR
+﻿23/11/2026 15:59;Lucia Leiva;Actividades;Registro de Actividad;Se registró la actividad AC-0005 asociada a la meta MT-002
+﻿23/11/2026 15:57;Lucia Leiva;Seguridad;Inicio de Sesión;Ingreso exitoso al SGR
+﻿23/11/2026 15:56;Said Slaibe;Metas e Indicadores;Asignación de Meta;Meta MT-002 asignada a Lucia Leiva (Obj: 45, Pond: 24.5%).
+﻿23/11/2026 15:55;Said Slaibe;Admin SGR / Catálogo de Metas;Crear Meta;Se creó el registro: MT-002 · Atención Telefónica y presencial
+﻿23/11/2026 15:52;Said Slaibe;Admin SGR / Funcionarios;Editar Funcionario;Se actualizó el registro #3: Benjamin Plaza - Delegado Municipal (Compañías)
+﻿23/11/2026 15:51;Said Slaibe;Seguridad;Inicio de Sesión;Ingreso exitoso al SGR
+﻿23/11/2026 15:50;Marc Marquez;Seguridad;Activación de Cuenta / Cambio de Clave;El funcionario estableció su contraseña definitiva y activó su cuenta.
+﻿23/11/2026 15:50;Marc Marquez;Seguridad;Inicio de Sesión;Ingreso exitoso al SGR
+﻿23/11/2026 15:49;Said Slaibe;Seguridad / Usuarios;Creación de Funcionario;Se registró al funcionario Marc Marquez (19630769-9) en estado PENDIENTE.
+﻿23/11/2026 15:47;Said Slaibe;Seguridad;Inicio de Sesión;Ingreso exitoso al SGR
+﻿23/11/2026 15:45;Lucia Leiva;Seguridad;Activación de Cuenta / Cambio de Clave;El funcionario estableció su contraseña definitiva y activó su cuenta.
+﻿23/11/2026 15:45;Lucia Leiva;Seguridad;Inicio de Sesión;Ingreso exitoso al SGR
+﻿23/11/2026 15:44;Administrador General SGR;Seguridad / Usuarios;Creación de Funcionario;Se registró al funcionario Lucia Leiva (9.276.892-9) en estado PENDIENTE.
+﻿23/11/2026 15:43;Administrador General SGR;Admin SGR / Usuarios del Sistema;Eliminar Usuario;Se eliminó el registro #4: Lucia
+﻿23/11/2026 15:42;Administrador General SGR;Admin SGR / Usuarios del Sistema;Editar Usuario;Se actualizó el registro #4: Lucia
+﻿23/11/2026 15:41;Administrador General SGR;Seguridad / Usuarios;Creación de Funcionario;Se registró al funcionario Lucia Leiva (11787147-9) en estado PENDIENTE.
+﻿23/11/2026 14:56;Administrador General SGR;Actividades;Registro de Actividad;Se registró la actividad AC-0004 asociada a la meta MT-001
+﻿21/11/2026 03:41;Administrador General SGR;Seguridad;Inicio de Sesión;Ingreso exitoso al SGR
+﻿21/11/2026 03:26;Said Slaibe;Verificación;Dictamen: Aprobada y Pondera;Actividad AC-0003 pasó de 'Pendiente de Revisión' a 'Aprobada y Pondera'. Actividad cerrada automáticamente. Obs: Sin observaciones
+﻿21/11/2026 03:25;Said Slaibe;Actividades;Registro de Actividad;Se registró la actividad AC-0003 asociada a la meta MT-001
+﻿21/11/2026 03:24;Said Slaibe;Verificación;Dictamen: Aprobada y Pondera;Actividad AC-0002 pasó de 'Pendiente de Revisión' a 'Aprobada y Pondera'. Actividad cerrada automáticamente. Obs: listo
+﻿21/11/2026 03:22;Said Slaibe;Tubo de Compromisos;Ingreso al Tubo;Se ingresó compromiso AC-0002 al tubo.
+﻿21/11/2026 03:16;Said Slaibe;Seguridad;Inicio de Sesión;Ingreso exitoso al SGR
+﻿16/11/2026 21:32;Administrador General SGR;Seguridad;Inicio de Sesión;Ingreso exitoso al SGR
+﻿16/11/2026 15:14;Said Slaibe;Verificación;Dictamen: Aprobada y Pondera;Actividad AC-0001 pasó de 'Pendiente de Revisión' a 'Aprobada y Pondera'. Obs: Aprobado
+﻿16/11/2026 15:13;Said Slaibe;Actividades;Registro de Actividad;Se registró la actividad AC-0001 asociada a la meta MT-001
+﻿16/11/2026 15:09;Said Slaibe;Seguridad;Inicio de Sesión;Ingreso exitoso al SGR
+﻿16/11/2026 15:07;Administrador General SGR;Metas e Indicadores;Asignación de Meta;Meta MT-001 asignada a Said Slaibe (Obj: 30, Pond: 25%).
+﻿16/11/2026 14:54;Benjamin Plaza;Seguridad;Activación de Cuenta / Cambio de Clave;El funcionario estableció su contraseña definitiva y activó su cuenta.
+﻿16/11/2026 14:53;Benjamin Plaza;Seguridad;Inicio de Sesión;Ingreso exitoso al SGR
+﻿16/11/2026 14:52;Said Slaibe;Seguridad / Usuarios;Creación de Funcionario;Se registró al funcionario Benjamin Plaza (33.333.333-3) en estado PENDIENTE.
+﻿16/11/2026 14:51;Said Slaibe;Seguridad;Inicio de Sesión;Ingreso exitoso al SGR
+﻿16/11/2026 14:51;Said Slaibe;Seguridad;Contraseña Restablecida por Código;El usuario restableció su contraseña exitosamente mediante código de correo.
+﻿16/11/2026 14:49;Said Slaibe;Seguridad;Envío Código Recuperación;Se envió código de verificación al correo saidslaibe27@gmail.com.
+﻿13/11/2026 00:27;Administrador General SGR;Seguridad / Usuarios;Creación de Funcionario;Se registró al funcionario Said Slaibe (22.222.222-2) en estado PENDIENTE.
+﻿13/11/2026 00:25;Administrador General SGR;Seguridad;Inicio de Sesión;Ingreso exitoso al SGR
