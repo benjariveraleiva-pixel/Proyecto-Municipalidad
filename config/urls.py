@@ -66,6 +66,10 @@ urlpatterns = [
     path('reportes-bitacora/', views.reportes_bitacora_view, name='reportes_bitacora'),
     path('reportes-bitacora/exportar/', views.exportar_reporte_csv, name='exportar_reporte_csv'),
 
+    # API Tour Virtual Interactivo y Centro de Ayuda
+    path('api/tutorial/marcar/', views.api_tutorial_marcar_view, name='api_tutorial_marcar'),
+    path('api/tutorial/reiniciar/', views.api_tutorial_reiniciar_view, name='api_tutorial_reiniciar'),
+
     # Centro de Administración Integral SGR (Exclusivo Desarrollador / Superuser)
     path('administracion/', views_admin.admin_sgr_home, name='admin_sgr_home'),
     path('administracion/<slug:slug>/', views_admin.admin_sgr_list, name='admin_sgr_list'),

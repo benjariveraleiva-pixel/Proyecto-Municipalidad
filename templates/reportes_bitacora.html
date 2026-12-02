@@ -9,7 +9,7 @@
             </h4>
             <small class="text-muted">Trazabilidad completa de acciones institucionales, historial de cambios y exportación a Excel (CSV)</small>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex gap-2" data-tour="rep-exportar">
             <a href="{% url 'exportar_reporte_csv' %}?tipo=actividades" class="btn-muni text-decoration-none">
                 <i class="bi bi-file-earmark-spreadsheet-fill me-1"></i>Descargar Reporte Actividades (CSV)
             </a>
@@ -21,7 +21,7 @@
 </div>
 
 <!-- Resumen Ejecutivo -->
-<div class="row g-3 mb-4 animate-fade-up delay-1">
+<div class="row g-3 mb-4 animate-fade-up delay-1" data-tour="rep-resumen">
     <div class="col-md-2">
         <div class="muni-card text-center p-3">
             <small class="text-muted fw-semibold d-block">Total Actividades</small>
@@ -62,7 +62,7 @@
 
 <div class="row g-4 animate-fade-up delay-2">
     <!-- Bitácora de Auditoría -->
-    <div class="col-lg-7">
+    <div class="col-lg-7" data-tour="rep-bitacora">
         <div class="muni-card h-100">
             <h6 class="fw-bold mb-3" style="color: var(--muni-granate);">
                 <i class="bi bi-journal-text me-2"></i>Bitácora de Seguridad y Auditoría del Sistema
@@ -115,7 +115,7 @@
     </div>
 
     <!-- Historial de Transiciones del Tubo -->
-    <div class="col-lg-5">
+    <div class="col-lg-5" data-tour="rep-historial-tubo">
         <div class="muni-card h-100">
             <h6 class="fw-bold mb-3" style="color: var(--muni-granate);">
                 <i class="bi bi-clock-history me-2"></i>Historial de Movimientos en el Tubo

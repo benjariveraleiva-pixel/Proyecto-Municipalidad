@@ -7,7 +7,7 @@
             <h4 class="fw-bold mb-0" style="color: var(--muni-granate);"><i class="bi bi-kanban-fill me-2"></i>Tubo de Gestión de Compromisos</h4>
             <small class="text-muted">Seguimiento colectivo de solicitudes, reasignación de responsables y transiciones de estado por delegación</small>
         </div>
-        <button class="btn-muni" data-bs-toggle="collapse" data-bs-target="#collapseNuevoCompromiso">
+        <button class="btn-muni" data-tour="tubo-btn-nuevo" data-bs-toggle="collapse" data-bs-target="#collapseNuevoCompromiso">
             <i class="bi bi-plus-circle-fill"></i> Ingresar Nuevo Compromiso
         </button>
     </div>
@@ -20,7 +20,7 @@
             </div>
         {% endif %}
 
-        <form method="post" class="row g-3">
+        <form method="post" class="row g-3" data-tour="tubo-formulario">
             {% csrf_token %}
             <div class="col-md-3"><label class="small fw-bold">Fecha Actividad</label>{{ form.fecha_actividad }}</div>
             <div class="col-md-4"><label class="small fw-bold">Meta Asociada</label>{{ form.meta_asignada }}</div>
@@ -45,7 +45,7 @@
 </div>
 
 <div class="muni-card animate-fade-up delay-1">
-    <form method="get" action="{% url 'tubo_compromisos' %}" class="row g-2 mb-3 align-items-center pb-3 border-bottom">
+    <form method="get" action="{% url 'tubo_compromisos' %}" class="row g-2 mb-3 align-items-center pb-3 border-bottom" data-tour="tubo-buscador">
         <div class="col-md-6">
             <div class="input-group">
                 <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
@@ -68,7 +68,7 @@
         </div>
     </form>
 
-    <div class="table-responsive">
+    <div class="table-responsive" data-tour="tubo-tabla">
         <table class="table-muni" id="tablaTubo">
             <thead>
                 <tr>

@@ -2,7 +2,7 @@
 
 {% block content %}
 <!-- Tarjetas Resumen de Verificación -->
-<div class="row g-3 mb-4 animate-fade-up">
+<div class="row g-3 mb-4 animate-fade-up" data-tour="verif-tarjetas">
     <div class="col-md-3">
         <div class="muni-card muni-card-accent py-3">
             <small class="text-muted fw-bold">Pendientes de Revisión</small>
@@ -36,7 +36,7 @@
             <small class="text-muted">Auditoría de evidencias (antes y después), cierre de etapa 5 y ponderación de metas</small>
         </div>
 
-        <form method="get" class="d-flex gap-2">
+        <form method="get" class="d-flex gap-2" data-tour="verif-filtros">
             <select name="funcionario" class="form-select form-select-sm" onchange="this.form.submit()">
                 <option value="">Todos los funcionarios</option>
                 {% for f in funcionarios %}
@@ -52,7 +52,7 @@
         </form>
     </div>
 
-    <div class="table-responsive">
+    <div class="table-responsive" data-tour="verif-tabla">
         <table class="table-muni">
             <thead>
                 <tr>

@@ -14,7 +14,7 @@
         </div>
 
         <div class="d-flex gap-2">
-            <a href="{% url 'admin_sgr_crear' slug %}" class="btn-muni text-decoration-none">
+            <a href="{% url 'admin_sgr_crear' slug %}" class="btn-muni text-decoration-none" data-tour="adminlist-btn-nuevo">
                 <i class="bi bi-plus-circle-fill"></i> Nuevo {{ cfg.nombre_singular }}
             </a>
         </div>
@@ -22,7 +22,7 @@
 </div>
 
 <div class="muni-card animate-fade-up delay-1">
-    <form method="get" class="row g-2 mb-3 pb-3 border-bottom align-items-center">
+    <form method="get" class="row g-2 mb-3 pb-3 border-bottom align-items-center" data-tour="adminlist-buscador">
         <div class="col-md-8">
             <div class="input-group input-group-sm">
                 <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
@@ -38,7 +38,7 @@
         </div>
     </form>
 
-    <div class="table-responsive">
+    <div class="table-responsive" data-tour="adminlist-tabla">
         <table class="table-muni">
             <thead>
                 <tr>

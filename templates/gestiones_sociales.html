@@ -9,13 +9,13 @@
             </h4>
             <small class="text-muted">Flujo de 3 etapas: Visita Domiciliaria <i class="bi bi-arrow-right"></i> Informe Social <i class="bi bi-arrow-right"></i> Entrega de Beneficio</small>
         </div>
-        <button class="btn-muni" data-bs-toggle="collapse" data-bs-target="#collapseNuevaSocial">
+        <button class="btn-muni" data-tour="social-btn-nuevo" data-bs-toggle="collapse" data-bs-target="#collapseNuevaSocial">
             <i class="bi bi-plus-circle-fill me-1"></i>Ingresar Nuevo Caso
         </button>
     </div>
 
     <div class="collapse mt-3 pt-3 border-top" id="collapseNuevaSocial">
-        <form method="post" class="row g-3">
+        <form method="post" class="row g-3" data-tour="social-formulario">
             {% csrf_token %}
             <input type="hidden" name="crear_gestion" value="1">
             <div class="col-md-4">
@@ -39,7 +39,7 @@
     </div>
 </div>
 
-<div class="muni-card animate-fade-up delay-1">
+<div class="muni-card animate-fade-up delay-1" data-tour="social-tabla">
     <div class="table-responsive">
         <table class="table-muni">
             <thead>

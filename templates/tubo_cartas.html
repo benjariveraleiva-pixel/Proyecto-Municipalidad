@@ -7,13 +7,13 @@
             <h4 class="fw-bold mb-0" style="color: var(--muni-granate);"><i class="bi bi-envelope-paper-fill me-2"></i>Tubo de Cartas y Oficios</h4>
             <small class="text-muted">Control documental de cartas ingresadas, derivaciones y pronunciamientos</small>
         </div>
-        <button class="btn-muni" data-bs-toggle="collapse" data-bs-target="#collapseNuevaCarta">
+        <button class="btn-muni" data-tour="cartas-btn-nueva" data-bs-toggle="collapse" data-bs-target="#collapseNuevaCarta">
             <i class="bi bi-plus-circle-fill"></i> Registrar Nueva Carta
         </button>
     </div>
 
     <div class="collapse mt-3 pt-3 border-top" id="collapseNuevaCarta">
-        <form method="post" class="row g-3">
+        <form method="post" class="row g-3" data-tour="cartas-formulario">
             {% csrf_token %}
             <div class="col-md-3"><label class="small fw-bold">N° Carta / Oficio</label>{{ form.numero_carta }}</div>
             <div class="col-md-3"><label class="small fw-bold">Fecha Ingreso</label>{{ form.fecha_ingreso }}</div>
@@ -32,7 +32,7 @@
     </div>
 </div>
 
-<div class="muni-card animate-fade-up delay-1">
+<div class="muni-card animate-fade-up delay-1" data-tour="cartas-tabla">
     <div class="table-responsive">
         <table class="table-muni">
             <thead>

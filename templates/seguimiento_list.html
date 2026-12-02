@@ -34,7 +34,7 @@
 </style>
 
 <!-- Tarjetas resumen por etapa -->
-<div class="row g-3 mb-4 animate-fade-up">
+<div class="row g-3 mb-4 animate-fade-up" data-tour="seg-tarjetas-etapas">
     <div class="col-md">
         <a href="?etapa=1" class="text-decoration-none">
             <div class="muni-card muni-card-accent py-3">
@@ -86,7 +86,7 @@
             <small class="text-muted">Trazabilidad completa desde la solicitud inicial hasta la evidencia de término y cierre en meta</small>
         </div>
 
-        <form method="get" class="d-flex flex-wrap gap-2">
+        <form method="get" class="d-flex flex-wrap gap-2" data-tour="seg-filtros">
             <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" style="width: 230px;" placeholder="Buscar código, vecino o JJVV...">
             <select name="etapa" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
                 <option value="">Todas las etapas</option>
@@ -101,7 +101,7 @@
         </form>
     </div>
 
-    <div class="table-responsive">
+    <div class="table-responsive" data-tour="seg-tabla">
         <table class="table-muni">
             <thead>
                 <tr>

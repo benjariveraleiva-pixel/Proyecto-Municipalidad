@@ -108,6 +108,7 @@ class Funcionario(models.Model):
     codigo_recuperacion = models.CharField(max_length=6, null=True, blank=True)
     codigo_expiracion = models.DateTimeField(null=True, blank=True)
     ultimo_acceso = models.DateTimeField(null=True, blank=True)
+    tutoriales_vistos = models.JSONField(default=dict, blank=True, editable=False)
 
     @property
     def nombre_completo(self):

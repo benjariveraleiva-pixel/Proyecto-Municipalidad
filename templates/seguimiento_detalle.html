@@ -54,7 +54,7 @@
 </style>
 
 <!-- Cabecera -->
-<div class="muni-card mb-4 animate-fade-up">
+<div class="muni-card mb-4 animate-fade-up" data-tour="segdet-cabecera">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 mb-3 border-bottom">
         <div>
             <span class="badge bg-dark mb-1">{{ actividad.codigo }}</span>
@@ -105,7 +105,7 @@
             </div>
         </div>
 
-        <div class="col-md-5">
+        <div class="col-md-5" data-tour="segdet-aporte-meta">
             <div class="p-3 rounded-3 border h-100" style="background: #fff5f6; border-color: rgba(158, 27, 42, 0.25) !important;">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <small class="fw-bold" style="color: var(--muni-granate);">Aporte a Meta: {{ actividad.meta_asignada.meta.codigo }}</small>
@@ -127,7 +127,7 @@
 </div>
 
 <!-- Línea de Tiempo Horizontal de las 5 Etapas -->
-<div class="muni-card mb-4 animate-fade-up delay-1">
+<div class="muni-card mb-4 animate-fade-up delay-1" data-tour="segdet-linea-tiempo">
     <h6 class="fw-bold mb-3" style="color: var(--muni-granate);">
         <i class="bi bi-signpost-split-fill me-2"></i>Línea de Tiempo de la Solicitud (Entrada → Proceso → Salida)
     </h6>
@@ -194,7 +194,7 @@
 
 <div class="row g-4">
     <!-- Panel de Acción según la Etapa Actual -->
-    <div class="col-lg-6">
+    <div class="col-lg-6" data-tour="segdet-accion-etapa">
         <div class="muni-card h-100">
             <h6 class="fw-bold mb-3" style="color: var(--muni-granate);">
                 <i class="bi bi-play-circle-fill me-2"></i>Siguiente Paso del Seguimiento
@@ -324,7 +324,7 @@
     </div>
 
     <!-- Comparativa de Evidencias Antes y Después -->
-    <div class="col-lg-6">
+    <div class="col-lg-6" data-tour="segdet-evidencias-comparativa">
         <div class="muni-card h-100">
             <h6 class="fw-bold mb-3" style="color: var(--muni-granate);">
                 <i class="bi bi-images me-2"></i>Evidencias del Caso (Antes vs. Después)

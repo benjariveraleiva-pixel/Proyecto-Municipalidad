@@ -15,7 +15,7 @@
     </div>
 
     <!-- Navegación rápida entre los 4 dashboards -->
-    <div class="d-flex flex-wrap gap-2 mb-3">
+    <div class="d-flex flex-wrap gap-2 mb-3" data-tour="kpi-nav-tabs">
         <a href="{% url 'dashboard_cumplimiento' %}{{ query_filtros }}" class="btn btn-sm text-white fw-semibold" style="background: var(--muni-granate);"><i class="bi bi-pie-chart-fill me-1"></i>Cumplimiento</a>
         <a href="{% url 'dashboard_aprobadas' %}{{ query_filtros }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-check-fill me-1"></i>Aprobadas</a>
         <a href="{% url 'dashboard_pendientes' %}{{ query_filtros }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-hourglass-split me-1"></i>Pendientes</a>
@@ -23,7 +23,7 @@
     </div>
 
     <!-- Filtros -->
-    <form method="get" class="row g-3">
+    <form method="get" class="row g-3" data-tour="kpi-filtros">
         <div class="{% if es_vista_personal %}col-md-6{% else %}col-md-4{% endif %}">
             <label class="form-label small fw-bold text-muted mb-1">Trimestre</label>
             <select name="trimestre" class="form-select form-select-sm" onchange="this.form.submit()">
@@ -61,7 +61,7 @@
 </div>
 
 <!-- KPIs de Cumplimiento -->
-<div class="row g-4 mb-4">
+<div class="row g-4 mb-4" data-tour="kpi-cump-tarjetas">
     <div class="col-md-4">
         <div class="muni-card muni-card-accent">
             <span class="text-muted small fw-semibold">Cumplimiento Real (Base 100%)</span>
@@ -90,7 +90,7 @@
 <!-- Gráfico y Ranking -->
 <div class="row g-4 mb-4">
     <div class="col-lg-7">
-        <div class="muni-card h-100">
+        <div class="muni-card h-100" data-tour="kpi-cump-grafico">
             <h6 class="fw-bold mb-3"><i class="bi bi-bar-chart-fill me-2" style="color: var(--muni-crimson);"></i>Cumplimiento Real vs. Esperado por Funcionario</h6>
             <div style="position: relative; height: 290px;">
                 <canvas id="chartCumplimientoDetalle"></canvas>
@@ -98,7 +98,7 @@
         </div>
     </div>
     <div class="col-lg-5">
-        <div class="muni-card h-100">
+        <div class="muni-card h-100" data-tour="kpi-cump-ranking">
             <h6 class="fw-bold mb-3"><i class="bi bi-traffic-light me-2" style="color: var(--muni-crimson);"></i>Ranking Semáforo (Base 100%)</h6>
             {% for item in semaforo_funcionarios %}
                 <div class="d-flex align-items-center justify-content-between p-2 mb-2 rounded-3 border bg-light bg-opacity-50">
@@ -119,7 +119,7 @@
 </div>
 
 <!-- Tabla Detallada de Metas -->
-<div class="muni-card">
+<div class="muni-card" data-tour="kpi-cump-tabla">
     <h6 class="fw-bold mb-3"><i class="bi bi-table me-2" style="color: var(--muni-crimson);"></i>Desglose Completo de Metas Asignadas</h6>
     <div class="table-responsive">
         <table class="table-muni">

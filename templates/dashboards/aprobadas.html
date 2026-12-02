@@ -14,14 +14,14 @@
         </a>
     </div>
 
-    <div class="d-flex flex-wrap gap-2 mb-3">
+    <div class="d-flex flex-wrap gap-2 mb-3" data-tour="kpi-nav-tabs">
         <a href="{% url 'dashboard_cumplimiento' %}{{ query_filtros }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pie-chart-fill me-1"></i>Cumplimiento</a>
         <a href="{% url 'dashboard_aprobadas' %}{{ query_filtros }}" class="btn btn-sm text-white fw-semibold" style="background: var(--muni-granate);"><i class="bi bi-file-earmark-check-fill me-1"></i>Aprobadas</a>
         <a href="{% url 'dashboard_pendientes' %}{{ query_filtros }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-hourglass-split me-1"></i>Pendientes</a>
         <a href="{% url 'dashboard_vencidos' %}{{ query_filtros }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-exclamation-triangle-fill me-1"></i>Vencidos</a>
     </div>
 
-    <form method="get" class="row g-3">
+    <form method="get" class="row g-3" data-tour="kpi-filtros">
         <div class="{% if es_vista_personal %}col-md-6{% else %}col-md-4{% endif %}">
             <label class="form-label small fw-bold text-muted mb-1">Trimestre</label>
             <select name="trimestre" class="form-select form-select-sm" onchange="this.form.submit()">
@@ -58,7 +58,7 @@
     </form>
 </div>
 
-<div class="row g-4 mb-4">
+<div class="row g-4 mb-4" data-tour="kpi-aprob-tarjetas">
     <div class="col-md-4">
         <div class="muni-card muni-card-accent">
             <span class="text-muted small fw-semibold">Aprobadas y Ponderan</span>
@@ -82,14 +82,14 @@
     </div>
 </div>
 
-<div class="muni-card mb-4">
+<div class="muni-card mb-4" data-tour="kpi-aprob-grafico">
     <h6 class="fw-bold mb-3"><i class="bi bi-bar-chart-fill me-2" style="color: var(--muni-crimson);"></i>Actividades Aprobadas por Funcionario</h6>
     <div style="position: relative; height: 240px;">
         <canvas id="chartAprobadasDetalle"></canvas>
     </div>
 </div>
 
-<div class="muni-card">
+<div class="muni-card" data-tour="kpi-aprob-tabla">
     <h6 class="fw-bold mb-3"><i class="bi bi-check2-all me-2 text-success"></i>Listado de Actividades Aprobadas y Ponderadas</h6>
     <div class="table-responsive">
         <table class="table-muni">

@@ -7,7 +7,7 @@
             <h4 class="fw-bold mb-0" style="color: var(--muni-granate);"><i class="bi bi-list-check me-2"></i>Registro de Actividades y Evidencias</h4>
             <small class="text-muted">Ingrese sus gestiones diarias, seleccione si proviene de un Vecino o una Junta de Vecinos y adjunte la evidencia</small>
         </div>
-        <button class="btn-muni" data-bs-toggle="collapse" data-bs-target="#collapseNuevaActividad">
+        <button class="btn-muni" data-tour="act-btn-nueva" data-bs-toggle="collapse" data-bs-target="#collapseNuevaActividad">
             <i class="bi bi-plus-circle-fill"></i> Registrar Nueva Actividad
         </button>
     </div>
@@ -20,7 +20,7 @@
             </div>
         {% endif %}
 
-        <form method="post" enctype="multipart/form-data" class="row g-3">
+        <form method="post" enctype="multipart/form-data" class="row g-3" data-tour="act-form-campos">
             {% csrf_token %}
             <div class="col-md-3"><label class="small fw-bold">Fecha Actividad</label>{{ form.fecha_actividad }}</div>
             <div class="col-md-5"><label class="small fw-bold">Meta Asignada a la que Aporta</label>{{ form.meta_asignada }}</div>
@@ -34,13 +34,13 @@
             <div class="col-md-5"><label class="small fw-bold">Territorio</label>{{ form.territorio }}</div>
 
             <!-- Selector de Tipo de Solicitante (Vecino vs Junta de Vecinos) -->
-            <div class="col-md-3">
+            <div class="col-md-3" data-tour="act-tipo-solicitante">
                 <label class="small fw-bold" style="color: var(--muni-granate);">Tipo de Solicitante</label>
                 {{ form.tipo_solicitante }}
             </div>
 
             <!-- Bloque Vecino Particular (Buscador en vivo por RUT + Nuevo Vecino) -->
-            <div class="col-md-5" id="bloqueVecinoSolicitante">
+            <div class="col-md-5" id="bloqueVecinoSolicitante" data-tour="act-buscador-vecino">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <label class="small fw-bold mb-0">Vecino Registrado <span class="text-muted fw-normal">(Buscar por RUT)</span></label>
                     <button type="button" class="btn btn-sm py-0 px-2 text-white fw-semibold"
@@ -88,7 +88,7 @@
             <div class="col-md-6"><label class="small fw-bold">Descripción de la Solicitud / Gestión</label>{{ form.descripcion }}</div>
 
             <!-- Evidencia Inicial del Problema -->
-            <div class="col-md-6 p-3 rounded bg-light border">
+            <div class="col-md-6 p-3 rounded bg-light border" data-tour="act-evidencia-inicial">
                 <label class="small fw-bold d-block mb-1" style="color: var(--muni-granate);"><i class="bi bi-paperclip me-1"></i>{{ form.archivo_evidencia.label }}</label>
                 {{ form.archivo_evidencia }}
                 <small class="text-muted" style="font-size: 0.73rem;">Si adjunta la foto del problema ahora, la solicitud avanzará automáticamente a la Etapa 2 del seguimiento.</small>
@@ -99,7 +99,7 @@
             </div>
 
             <!-- Opciones de Tubo -->
-            <div class="col-md-3 d-flex align-items-center">
+            <div class="col-md-3 d-flex align-items-center" data-tour="act-opcion-tubo">
                 <div class="form-check mt-3">
                     {{ form.ingresa_al_tubo }}
                     <label class="form-check-label small fw-bold">¿Ingresar también al Tubo?</label>
@@ -117,10 +117,10 @@
 </div>
 
 <!-- Listado de Actividades y Carga de Evidencias -->
-<div class="muni-card animate-fade-up delay-1">
+<div class="muni-card animate-fade-up delay-1" data-tour="act-listado">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h6 class="fw-bold mb-0">Historial de Actividades y Estado de Revisión</h6>
-        <form method="get" class="d-flex flex-wrap gap-2">
+        <form method="get" class="d-flex flex-wrap gap-2" data-tour="act-filtros">
             <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" style="width: 220px;" placeholder="Buscar código, solicitante...">
             <select name="estado" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
                 <option value="">Todos los estados de verificación</option>

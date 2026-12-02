@@ -1,4 +1,5 @@
 import csv
+import json
 import os
 import random
 import string
@@ -2515,3 +2516,71 @@ def exportar_reporte_csv(request):
             ])
 
     return response
+
+
+# ==============================================================================
+# API DE TOUR VIRTUAL PROGRESIVO Y CENTRO DE AYUDA INTERACTIVO
+# ==============================================================================
+@login_required(login_url='login')
+def api_tutorial_marcar_view(request):
+    """
+    Marca uno o varios módulos/tutoriales como vistos para el usuario autenticado.
+    Persiste en MariaDB (Funcionario.tutoriales_vistos) y en sesión como respaldo.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'error': 'Método no permitido'}, status=405)
+
+    try:
+        payload = json.loads(request.body.decode('utf-8') or '{}')
+    except (ValueError, UnicodeDecodeError):
+        payload = {}
+
+    claves = []
+    clave_unica = payload.get('clave')
+    if isinstance(clave_unica, str) and clave_unica.strip():
+        claves.append(clave_unica.strip()[:80])
+
+    lista_claves = payload.get('claves')
+    if isinstance(lista_claves, list):
+        for c in lista_claves:
+            if isinstance(c, str) and c.strip():
+                claves.append(c.strip()[:80])
+
+    if not claves:
+        return JsonResponse({'ok': False, 'error': 'Debe indicar al menos una clave'}, status=400)
+
+    func = getattr(request.user, 'funcionario', None)
+    if func:
+        vistos = dict(func.tutoriales_vistos) if isinstance(func.tutoriales_vistos, dict) else {}
+        for c in claves:
+            vistos[c] = True
+        func.tutoriales_vistos = vistos
+        func.save(update_fields=['tutoriales_vistos'])
+    else:
+        vistos = dict(request.session.get('sgr_tutoriales_vistos', {}) or {})
+        for c in claves:
+            vistos[c] = True
+        request.session['sgr_tutoriales_vistos'] = vistos
+        request.session.modified = True
+
+    return JsonResponse({'ok': True, 'vistos': vistos})
+
+
+@login_required(login_url='login')
+def api_tutorial_reiniciar_view(request):
+    """
+    Reinicia el historial de tutoriales vistos del usuario autenticado para
+    volver a ver el modal de bienvenida y los recorridos progresivos.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'error': 'Método no permitido'}, status=405)
+
+    func = getattr(request.user, 'funcionario', None)
+    if func:
+        func.tutoriales_vistos = {}
+        func.save(update_fields=['tutoriales_vistos'])
+
+    request.session['sgr_tutoriales_vistos'] = {}
+    request.session.modified = True
+
+    return JsonResponse({'ok': True, 'vistos': {}})

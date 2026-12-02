@@ -4,7 +4,7 @@
 <div class="row g-4">
     <!-- Formulario de Asignación con Validaciones -->
     <div class="col-lg-4 animate-fade-up">
-        <div class="muni-card muni-card-accent">
+        <div class="muni-card muni-card-accent" data-tour="metas-formulario">
             <h5 class="fw-bold mb-1" style="color: var(--muni-granate);"><i class="bi bi-bullseye me-2"></i>Asignar Meta Individual</h5>
             <p class="small text-muted mb-3">La sumatoria de ponderaciones activas por funcionario en el trimestre no puede superar el 100%.</p>
 
@@ -58,7 +58,7 @@
 
     <!-- Control de Ponderaciones por Funcionario -->
     <div class="col-lg-8 animate-fade-up delay-1">
-        <div class="muni-card">
+        <div class="muni-card" data-tour="metas-resumen">
             <h5 class="fw-bold mb-3" style="color: var(--muni-granate);">
                 Estado de Ponderaciones Asignadas · {{ trimestre_activo.nombre }}
             </h5>
