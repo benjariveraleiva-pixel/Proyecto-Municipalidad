@@ -26,6 +26,35 @@
             box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
         }
     </style>
+    {% if sgr_session_guard_json %}
+    <script>
+        (function() {
+            try {
+                var guard = {{ sgr_session_guard_json|safe }};
+                function validarVentana() {
+                    if (guard.needs_logout) {
+                        document.documentElement.style.visibility = 'hidden';
+                        window.location.replace(guard.logout_url);
+                        return;
+                    }
+                    if (guard.init) {
+                        sessionStorage.setItem('sgr_window_token', guard.token);
+                        guard.init = false;
+                    } else if (sessionStorage.getItem('sgr_window_token') !== guard.token) {
+                        document.documentElement.style.visibility = 'hidden';
+                        window.location.replace(guard.logout_url);
+                    }
+                }
+                validarVentana();
+                window.addEventListener('pageshow', function(ev) {
+                    if (ev.persisted) {
+                        validarVentana();
+                    }
+                });
+            } catch (e) {}
+        })();
+    </script>
+    {% endif %}
 </head>
 <body>
 
@@ -53,18 +82,19 @@
     <form method="post">
         {% csrf_token %}
         <div class="mb-3">
-            <label class="form-label small fw-bold">Nueva Contraseña Definitiva (Mín. 8 caracteres)</label>
+            <label class="form-label small fw-bold">Nueva Contraseña Definitiva (Mín. 10 caracteres)</label>
             <div class="input-group">
                 <span class="input-group-text bg-light"><i class="bi bi-key-fill" style="color: var(--muni-crimson);"></i></span>
-                <input type="password" name="nueva_clave" class="form-control" minlength="8" placeholder="Ingrese su nueva contraseña" required autofocus>
+                <input type="password" name="nueva_clave" class="form-control" minlength="10" placeholder="Ej: MuniSerena#2026" required autofocus>
             </div>
+            <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">Debe incluir mayúscula, minúscula, número y un símbolo especial (DS N° 7/2023).</small>
         </div>
 
         <div class="mb-4">
             <label class="form-label small fw-bold">Confirmar Nueva Contraseña</label>
             <div class="input-group">
                 <span class="input-group-text bg-light"><i class="bi bi-check2-all" style="color: var(--muni-crimson);"></i></span>
-                <input type="password" name="confirmar_clave" class="form-control" minlength="8" placeholder="Repita la contraseña" required>
+                <input type="password" name="confirmar_clave" class="form-control" minlength="10" placeholder="Repita la contraseña" required>
             </div>
         </div>
 

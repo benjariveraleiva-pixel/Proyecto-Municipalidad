@@ -53,13 +53,14 @@
     <form method="post">
         {% csrf_token %}
         <div class="mb-3">
-            <label class="form-label small fw-bold">Nueva Contraseña (Mín. 8 caracteres)</label>
-            <input type="password" name="nueva_clave" class="form-control" minlength="8" placeholder="••••••••" required autofocus>
+            <label class="form-label small fw-bold">Nueva Contraseña (Mín. 10 caracteres)</label>
+            <input type="password" name="nueva_clave" class="form-control" minlength="10" placeholder="Ej: MuniSerena#2026" required autofocus>
+            <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">Debe incluir mayúscula, minúscula, número y símbolo especial (Ley N° 21.663).</small>
         </div>
 
         <div class="mb-4">
             <label class="form-label small fw-bold">Confirmar Nueva Contraseña</label>
-            <input type="password" name="confirmar_clave" class="form-control" minlength="8" placeholder="••••••••" required>
+            <input type="password" name="confirmar_clave" class="form-control" minlength="10" placeholder="••••••••••" required>
         </div>
 
         <button type="submit" class="btn-muni w-100 justify-content-center py-2">

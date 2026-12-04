@@ -1,6 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import User
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ValidationError, PermissionDenied
 from django.db.models import Sum
 from django.utils import timezone
 
@@ -109,6 +109,11 @@ class Funcionario(models.Model):
     codigo_expiracion = models.DateTimeField(null=True, blank=True)
     ultimo_acceso = models.DateTimeField(null=True, blank=True)
     tutoriales_vistos = models.JSONField(default=dict, blank=True, editable=False)
+    mfa_habilitado = models.BooleanField(default=False, verbose_name="Doble Factor (MFA por Correo)")
+    codigo_mfa = models.CharField(max_length=6, null=True, blank=True, editable=False)
+    codigo_mfa_expiracion = models.DateTimeField(null=True, blank=True, editable=False)
+    acepto_confidencialidad = models.BooleanField(default=False, editable=False)
+    fecha_confidencialidad = models.DateTimeField(null=True, blank=True, editable=False)
 
     @property
     def nombre_completo(self):
@@ -181,6 +186,22 @@ class Vecino(models.Model):
     direccion = models.CharField(max_length=200, default='')
     territorio = models.ForeignKey(Territorio, on_delete=models.PROTECT, related_name='vecinos')
     activo = models.BooleanField(default=True)
+    consentimiento_datos = models.BooleanField(
+        default=True,
+        verbose_name="Constancia de licitud y aviso de privacidad (Ley 19.628 / 21.719)"
+    )
+    fecha_consentimiento = models.DateTimeField(null=True, blank=True)
+    bloqueo_datos = models.BooleanField(
+        default=False,
+        verbose_name="Datos bloqueados temporalmente (Derecho de Bloqueo ARCOPB)"
+    )
+    anonimizado = models.BooleanField(default=False, editable=False)
+    fecha_anonimizacion = models.DateTimeField(null=True, blank=True, editable=False)
+
+    def save(self, *args, **kwargs):
+        if self.consentimiento_datos and not self.fecha_consentimiento:
+            self.fecha_consentimiento = timezone.now()
+        super().save(*args, **kwargs)
 
     @property
     def nombre_completo(self):
@@ -566,13 +587,36 @@ class TuboCarta(models.Model):
         ('FINALIZADA', 'Finalizada'),
         ('NO_APLICA', 'No Aplica'),
     ]
+    TIPOS_DOCUMENTO = [
+        ('ESCRITA', 'Carta Escrita (Texto)'),
+        ('PDF', 'Documento PDF Adjunto'),
+    ]
     codigo = models.CharField(max_length=20, unique=True, editable=False)
     numero_carta = models.CharField(max_length=50, unique=True)
     fecha_ingreso = models.DateField(default=timezone.now)
     remitente = models.CharField(max_length=150)
     destinatario = models.CharField(max_length=150)
     telefono = models.CharField(max_length=30, blank=True)
-    materia = models.TextField()
+    tipo_documento = models.CharField(
+        max_length=10,
+        choices=TIPOS_DOCUMENTO,
+        default='ESCRITA',
+        verbose_name='Formato de la Carta'
+    )
+    asunto = models.CharField(
+        max_length=200,
+        blank=True,
+        default='',
+        verbose_name='Asunto / Motivo'
+    )
+    materia = models.TextField(blank=True, default='', verbose_name='Contenido / Cuerpo de la Carta')
+    archivo_pdf = models.FileField(
+        upload_to='cartas_pdf/%Y/%m/',
+        blank=True,
+        null=True,
+        verbose_name='Archivo PDF de la Carta'
+    )
+    hash_sha256 = models.CharField(max_length=64, blank=True, default='', editable=False)
     delegacion = models.ForeignKey(Delegacion, on_delete=models.PROTECT, related_name='cartas')
     responsable_seguimiento = models.ForeignKey(Funcionario, on_delete=models.PROTECT, related_name='cartas_asignadas')
     area_derivada = models.CharField(max_length=120, blank=True)
@@ -582,11 +626,32 @@ class TuboCarta(models.Model):
     observaciones = models.TextField(blank=True)
     fecha_cierre = models.DateField(null=True, blank=True)
 
+    @property
+    def motivo_resumen(self):
+        if self.asunto and self.asunto.strip():
+            return self.asunto.strip()
+        if self.materia and self.materia.strip():
+            texto = self.materia.strip()
+            return (texto[:95] + '...') if len(texto) > 95 else texto
+        if self.archivo_pdf:
+            return 'Documento PDF adjunto'
+        return 'Sin asunto especificado'
+
     def save(self, *args, **kwargs):
+        from .security_utils import calcular_sha256_archivo, sanitizar_nombre_archivo_uuid
+
         if not self.codigo:
             ultimo = TuboCarta.objects.order_by('-id').first()
             secuencia = (ultimo.id + 1) if ultimo else 1
             self.codigo = f"CA-{secuencia:04d}"
+        if self.archivo_pdf and not getattr(self.archivo_pdf, '_committed', True):
+            sanitizar_nombre_archivo_uuid(self.archivo_pdf, prefijo='carta')
+            self.hash_sha256 = calcular_sha256_archivo(self.archivo_pdf)
+        elif self.archivo_pdf and not self.hash_sha256:
+            try:
+                self.hash_sha256 = calcular_sha256_archivo(self.archivo_pdf)
+            except Exception:
+                pass
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -607,11 +672,22 @@ class Evidencia(models.Model):
     autor = models.ForeignKey(Funcionario, on_delete=models.PROTECT, related_name='evidencias_subidas')
     fecha_carga = models.DateTimeField(auto_now_add=True)
     observacion = models.TextField(blank=True)
+    hash_sha256 = models.CharField(max_length=64, blank=True, default='', editable=False)
 
     def save(self, *args, **kwargs):
+        from .security_utils import calcular_sha256_archivo, sanitizar_nombre_archivo_uuid
+
         if not self.codigo:
             cant = self.actividad.evidencias.count() + 1
             self.codigo = f"EV-{self.actividad.codigo}-{cant:02d}"
+        if self.archivo and not getattr(self.archivo, '_committed', True):
+            sanitizar_nombre_archivo_uuid(self.archivo, prefijo='ev')
+            self.hash_sha256 = calcular_sha256_archivo(self.archivo)
+        elif self.archivo and not self.hash_sha256:
+            try:
+                self.hash_sha256 = calcular_sha256_archivo(self.archivo)
+            except Exception:
+                pass
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -633,16 +709,41 @@ class HistorialTubo(models.Model):
     motivo_observacion = models.TextField()
     fecha = models.DateTimeField(auto_now_add=True)
 
+    def save(self, *args, **kwargs):
+        if self.pk is not None:
+            raise PermissionDenied("El historial del Tubo es inmutable y no puede ser alterado (Ley N° 21.180 / N° 21.663).")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionDenied("El historial del Tubo es inmutable y no puede ser eliminado (Ley N° 21.180 / N° 21.663).")
+
     def __str__(self):
         return f"Cambio a {self.estado_nuevo} ({self.fecha.strftime('%d/%m/%Y %H:%M')})"
 
 
 class BitacoraAuditoria(models.Model):
+    NIVELES_EVENTO = [
+        ('INFO', 'Informativo'),
+        ('ADVERTENCIA', 'Advertencia'),
+        ('ALERTA', 'Alerta de Seguridad'),
+        ('CRITICO', 'Incidente Crítico'),
+    ]
     usuario = models.ForeignKey(Funcionario, on_delete=models.SET_NULL, null=True, blank=True)
     modulo = models.CharField(max_length=80)
     accion = models.CharField(max_length=120)
     detalle = models.TextField()
+    ip_origen = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=255, blank=True, default='')
+    nivel = models.CharField(max_length=15, choices=NIVELES_EVENTO, default='INFO')
     fecha_hora = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None:
+            raise PermissionDenied("La Bitácora de Auditoría es inmutable y no puede modificarse (Ley N° 21.663 / Ley N° 21.459).")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionDenied("La Bitácora de Auditoría es inmutable y debe conservarse por al menos 12 meses (Ley N° 21.663).")
 
     def __str__(self):
         return f"[{self.fecha_hora.strftime('%d/%m/%Y %H:%M')}] {self.modulo}: {self.accion}"

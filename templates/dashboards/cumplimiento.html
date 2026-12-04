@@ -23,7 +23,8 @@
     </div>
 
     <!-- Filtros -->
-    <form method="get" class="row g-3" data-tour="kpi-filtros">
+    <div class="sgr-tour-wrap" data-tour="kpi-filtros">
+    <form method="get" class="row g-3">
         <div class="{% if es_vista_personal %}col-md-6{% else %}col-md-4{% endif %}">
             <label class="form-label small fw-bold text-muted mb-1">Trimestre</label>
             <select name="trimestre" class="form-select form-select-sm" onchange="this.form.submit()">
@@ -58,10 +59,12 @@
         </div>
         {% endif %}
     </form>
+    </div>
 </div>
 
 <!-- KPIs de Cumplimiento -->
-<div class="row g-4 mb-4" data-tour="kpi-cump-tarjetas">
+<div class="sgr-tour-wrap mb-4" data-tour="kpi-cump-tarjetas">
+<div class="row g-4">
     <div class="col-md-4">
         <div class="muni-card muni-card-accent">
             <span class="text-muted small fw-semibold">Cumplimiento Real (Base 100%)</span>
@@ -85,6 +88,7 @@
             <small class="text-muted">{% if brecha_general >= 0 %}Por sobre lo esperado{% else %}Bajo la meta esperada hoy{% endif %}</small>
         </div>
     </div>
+</div>
 </div>
 
 <!-- Gráfico y Ranking -->

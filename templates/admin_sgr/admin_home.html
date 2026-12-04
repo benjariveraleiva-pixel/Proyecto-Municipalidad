@@ -24,7 +24,8 @@
 
 <div class="row g-4">
     <!-- Columna Principal: Todos los Modelos por Categoría -->
-    <div class="col-lg-8" data-tour="admin-modelos">
+    <div class="col-lg-8">
+        <div class="sgr-tour-wrap" data-tour="admin-modelos">
         {% for categoria, modelos in categorias.items %}
         <div class="muni-card mb-4 animate-fade-up">
             <h6 class="fw-bold mb-3 pb-2 border-bottom text-uppercase" style="color: var(--muni-granate); letter-spacing: 0.5px;">
@@ -63,11 +64,12 @@
             </div>
         </div>
         {% endfor %}
+        </div>
     </div>
 
     <!-- Columna Lateral: Acciones Recientes -->
-    <div class="col-lg-4" data-tour="admin-recientes">
-        <div class="muni-card animate-fade-up delay-1">
+    <div class="col-lg-4">
+        <div class="muni-card animate-fade-up delay-1" data-tour="admin-recientes">
             <h6 class="fw-bold mb-3 pb-2 border-bottom" style="color: var(--muni-granate);">
                 <i class="bi bi-activity me-2"></i>Acciones Recientes del Sistema
             </h6>

@@ -1,6 +1,7 @@
 import os
 from django import forms
 from django.contrib.auth.models import User
+from .security_utils import validar_archivo_seguro, EXTENSIONES_EVIDENCIA, EXTENSIONES_PDF
 from .models import (
     AsignacionMeta, Actividad, TuboCarta, Vecino,
     JuntaVecinos, Hito, Funcionario, Rol, Evidencia
@@ -51,27 +52,77 @@ class TuboCartaForm(forms.ModelForm):
         model = TuboCarta
         fields = [
             'numero_carta', 'fecha_ingreso', 'remitente', 'destinatario',
-            'telefono', 'materia', 'delegacion', 'responsable_seguimiento',
+            'telefono', 'tipo_documento', 'asunto', 'materia', 'archivo_pdf',
+            'delegacion', 'responsable_seguimiento',
             'area_derivada', 'fecha_respuesta_compromiso'
         ]
         widgets = {
             'numero_carta': forms.TextInput(attrs={'class': 'form-control form-control-sm', 'placeholder': 'Ej: OF-2026-120'}),
             'fecha_ingreso': forms.DateInput(attrs={'type': 'date', 'class': 'form-control form-control-sm'}),
-            'remitente': forms.TextInput(attrs={'class': 'form-control form-control-sm'}),
-            'destinatario': forms.TextInput(attrs={'class': 'form-control form-control-sm'}),
-            'telefono': forms.TextInput(attrs={'class': 'form-control form-control-sm'}),
-            'materia': forms.Textarea(attrs={'class': 'form-control form-control-sm', 'rows': 2}),
+            'remitente': forms.TextInput(attrs={'class': 'form-control form-control-sm', 'placeholder': 'Nombre o institución remitente'}),
+            'destinatario': forms.TextInput(attrs={'class': 'form-control form-control-sm', 'placeholder': 'Ej: Alcaldía / Delegación'}),
+            'telefono': forms.TextInput(attrs={'class': 'form-control form-control-sm', 'placeholder': 'Ej: +56 9 1234 5678'}),
+            'tipo_documento': forms.RadioSelect(),
+            'asunto': forms.TextInput(attrs={
+                'class': 'form-control form-control-sm',
+                'placeholder': 'Ej: Solicitud de luminarias, requerimiento de poda, oficio de coordinación...'
+            }),
+            'materia': forms.Textarea(attrs={
+                'class': 'form-control form-control-sm',
+                'rows': 6,
+                'placeholder': 'Redacte aquí el cuerpo completo de la carta u oficio...'
+            }),
+            'archivo_pdf': forms.ClearableFileInput(attrs={
+                'class': 'form-control form-control-sm',
+                'accept': '.pdf,application/pdf'
+            }),
             'delegacion': forms.Select(attrs={'class': 'form-select form-select-sm'}),
             'responsable_seguimiento': forms.Select(attrs={'class': 'form-select form-select-sm'}),
             'area_derivada': forms.TextInput(attrs={'class': 'form-control form-control-sm', 'placeholder': 'Ej: Operaciones / SECPLAN'}),
             'fecha_respuesta_compromiso': forms.DateInput(attrs={'type': 'date', 'class': 'form-control form-control-sm'}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['asunto'].required = False
+        self.fields['materia'].required = False
+        self.fields['archivo_pdf'].required = False
+
+    def clean(self):
+        cleaned = super().clean()
+        tipo = cleaned.get('tipo_documento') or 'ESCRITA'
+        materia = (cleaned.get('materia') or '').strip()
+        archivo = cleaned.get('archivo_pdf')
+
+        if tipo == 'ESCRITA':
+            if not materia:
+                self.add_error(
+                    'materia',
+                    'Debe redactar el contenido de la carta cuando selecciona el formato Carta Escrita.'
+                )
+            cleaned['archivo_pdf'] = None
+        elif tipo == 'PDF':
+            if not archivo:
+                self.add_error(
+                    'archivo_pdf',
+                    'Debe adjuntar un archivo PDF cuando selecciona el formato Documento PDF.'
+                )
+            else:
+                try:
+                    validar_archivo_seguro(archivo, extensiones_permitidas=EXTENSIONES_PDF, max_mb=15)
+                except forms.ValidationError as exc:
+                    self.add_error('archivo_pdf', exc)
+            cleaned['materia'] = materia
+        return cleaned
+
 
 class VecinoForm(forms.ModelForm):
     class Meta:
         model = Vecino
-        fields = ['rut', 'nombres', 'apellidos', 'telefono', 'correo', 'direccion', 'territorio', 'activo']
+        fields = [
+            'rut', 'nombres', 'apellidos', 'telefono', 'correo', 'direccion',
+            'territorio', 'activo', 'consentimiento_datos', 'bloqueo_datos'
+        ]
         widgets = {
             'rut': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej: 12.345.678-9'}),
             'nombres': forms.TextInput(attrs={'class': 'form-control'}),
@@ -81,6 +132,8 @@ class VecinoForm(forms.ModelForm):
             'direccion': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej: Av. Francisco de Aguirre 450, La Serena', 'required': True}),
             'territorio': forms.Select(attrs={'class': 'form-select'}),
             'activo': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'consentimiento_datos': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'bloqueo_datos': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -142,7 +195,7 @@ class FuncionarioCreateForm(forms.ModelForm):
 
     class Meta:
         model = Funcionario
-        fields = ['rut', 'nombres', 'apellidos', 'correo', 'telefono', 'cargo', 'delegacion', 'roles']
+        fields = ['rut', 'nombres', 'apellidos', 'correo', 'telefono', 'cargo', 'delegacion', 'roles', 'mfa_habilitado']
         widgets = {
             'rut': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '12.345.678-9'}),
             'nombres': forms.TextInput(attrs={'class': 'form-control'}),
@@ -151,6 +204,7 @@ class FuncionarioCreateForm(forms.ModelForm):
             'telefono': forms.TextInput(attrs={'class': 'form-control'}),
             'cargo': forms.Select(attrs={'class': 'form-select'}),
             'delegacion': forms.Select(attrs={'class': 'form-select'}),
+            'mfa_habilitado': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 
     def clean_username(self):
@@ -175,7 +229,7 @@ class FuncionarioUpdateForm(forms.ModelForm):
 
     class Meta:
         model = Funcionario
-        fields = ['rut', 'nombres', 'apellidos', 'correo', 'telefono', 'cargo', 'delegacion', 'roles', 'estado']
+        fields = ['rut', 'nombres', 'apellidos', 'correo', 'telefono', 'cargo', 'delegacion', 'roles', 'estado', 'mfa_habilitado']
         widgets = {
             'rut': forms.TextInput(attrs={'class': 'form-control'}),
             'nombres': forms.TextInput(attrs={'class': 'form-control'}),
@@ -185,6 +239,7 @@ class FuncionarioUpdateForm(forms.ModelForm):
             'cargo': forms.Select(attrs={'class': 'form-select'}),
             'delegacion': forms.Select(attrs={'class': 'form-select'}),
             'estado': forms.Select(attrs={'class': 'form-select'}),
+            'mfa_habilitado': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 
     def clean_correo(self):
@@ -243,13 +298,19 @@ class ActividadRegistroForm(forms.ModelForm):
         self.fields['hito'].empty_label = "--- Sin hito asociado (Opcional) ---"
         self.fields['vecino_solicitante'].required = False
         self.fields['vecino_solicitante'].empty_label = "--- Sin vecino registrado (Opcional) ---"
-        self.fields['vecino_solicitante'].queryset = Vecino.objects.filter(activo=True).order_by('rut')
+        self.fields['vecino_solicitante'].queryset = Vecino.objects.filter(activo=True, anonimizado=False, bloqueo_datos=False).order_by('rut')
         self.fields['vecino_solicitante'].label_from_instance = lambda obj: f"{obj.rut} · {obj.nombre_completo}"
         self.fields['junta_solicitante'].required = False
         self.fields['junta_solicitante'].empty_label = "--- Seleccione Junta de Vecinos ---"
         self.fields['junta_solicitante'].queryset = JuntaVecinos.objects.filter(activa=True).select_related('territorio').order_by('nombre')
         self.fields['solicitante_nombre'].required = False
         self.fields['responsable_tubo'].required = False
+
+    def clean_archivo_evidencia(self):
+        archivo = self.cleaned_data.get('archivo_evidencia')
+        if archivo:
+            validar_archivo_seguro(archivo, extensiones_permitidas=EXTENSIONES_EVIDENCIA, max_mb=15)
+        return archivo
 
     def clean(self):
         cleaned = super().clean()
@@ -318,7 +379,7 @@ class ActividadEditarForm(forms.ModelForm):
         self.fields['hito'].required = False
         self.fields['vecino_solicitante'].required = False
         self.fields['junta_solicitante'].required = False
-        self.fields['vecino_solicitante'].queryset = Vecino.objects.filter(activo=True).order_by('rut')
+        self.fields['vecino_solicitante'].queryset = Vecino.objects.filter(activo=True, anonimizado=False, bloqueo_datos=False).order_by('rut')
         self.fields['junta_solicitante'].queryset = JuntaVecinos.objects.filter(activa=True).order_by('nombre')
 
     def clean(self):
@@ -351,11 +412,6 @@ class SubirEvidenciaForm(forms.ModelForm):
     def clean_archivo(self):
         archivo = self.cleaned_data.get('archivo')
         if archivo:
-            ext = os.path.splitext(archivo.name)[1].lower()
-            permitidos = ['.jpg', '.jpeg', '.png', '.pdf', '.doc', '.docx', '.xls', '.xlsx']
-            if ext not in permitidos:
-                raise forms.ValidationError("Formato de archivo inválido.")
-            if archivo.size > 10 * 1024 * 1024:
-                raise forms.ValidationError("El archivo supera los 10 MB.")
+            validar_archivo_seguro(archivo, extensiones_permitidas=EXTENSIONES_EVIDENCIA, max_mb=15)
         return archivo
     

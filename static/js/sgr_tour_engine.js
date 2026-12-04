@@ -157,6 +157,146 @@
     }
 
     // =========================================================================
+    // CONTROL EXCLUSIVO DE SCROLL SOBRE .muni-main Y ESCUDO DE BARRA SUPERIOR
+    // =========================================================================
+    const nativeScrollIntoView = Element.prototype.scrollIntoView;
+    const nativeFocus = HTMLElement.prototype.focus;
+    let bloqueoScrollDriverActivo = false;
+
+    function activarBloqueoScrollDriver() {
+        if (bloqueoScrollDriverActivo) return;
+        bloqueoScrollDriverActivo = true;
+
+        // 1. Neutraliza cualquier scrollIntoView interno de Driver.js
+        Element.prototype.scrollIntoView = function () {
+            if (bloqueoScrollDriverActivo) {
+                return;
+            }
+            return nativeScrollIntoView.apply(this, arguments);
+        };
+
+        // 2. Impide que .focus() sobre botones o popovers dispare auto-scroll del navegador
+        HTMLElement.prototype.focus = function (options) {
+            if (bloqueoScrollDriverActivo) {
+                try {
+                    return nativeFocus.call(this, Object.assign({}, options || {}, { preventScroll: true }));
+                } catch (e) {
+                    return nativeFocus.call(this);
+                }
+            }
+            return nativeFocus.apply(this, arguments);
+        };
+    }
+
+    function desactivarBloqueoScrollDriver() {
+        if (!bloqueoScrollDriverActivo) return;
+        bloqueoScrollDriverActivo = false;
+        Element.prototype.scrollIntoView = nativeScrollIntoView;
+        HTMLElement.prototype.focus = nativeFocus;
+    }
+
+    function obtenerContenedorScroll() {
+        return document.querySelector('.muni-main');
+    }
+
+    function obtenerAlturaTopbar() {
+        const topbar = document.querySelector('.muni-topbar');
+        return topbar ? Math.ceil(topbar.getBoundingClientRect().height) : 70;
+    }
+
+    function actualizarEscudoTopbar(selectorOElemento) {
+        const el = typeof selectorOElemento === 'string'
+            ? document.querySelector(selectorOElemento)
+            : selectorOElemento;
+        const esElementoFijo = !el || Boolean(el.closest('.muni-topbar') || el.closest('.muni-sidebar'));
+        document.body.classList.toggle('sgr-tour-in-main', !esElementoFijo);
+    }
+
+    function asegurarVisibilidadBajoTopbar(selectorOElemento, sidePreferido) {
+        const el = typeof selectorOElemento === 'string'
+            ? document.querySelector(selectorOElemento)
+            : selectorOElemento;
+        if (!el) return;
+
+        // Asegurar siempre que window nunca esté desplazado
+        if (window.scrollY !== 0 || window.scrollX !== 0) {
+            window.scrollTo(0, 0);
+        }
+
+        actualizarEscudoTopbar(el);
+
+        // Elementos fijos (barra superior y menú lateral) no mueven el contenido principal
+        if (el.closest('.muni-topbar') || el.closest('.muni-sidebar')) {
+            return;
+        }
+
+        const main = obtenerContenedorScroll();
+        if (!main) return;
+
+        const mainRect = main.getBoundingClientRect();
+        const elRect = el.getBoundingClientRect();
+
+        // Posición exacta del elemento dentro del contenido scrolleable de .muni-main
+        const elTopDentroMain = (elRect.top - mainRect.top) + main.scrollTop;
+        const altoEl = elRect.height;
+        const altoMain = mainRect.height;
+
+        const paddingSup = 24; // Aire fijo debajo del borde inferior de la barra roja
+        const paddingInf = 24;
+        const espacioUtil = Math.max(120, altoMain - paddingSup - paddingInf);
+        const lado = sidePreferido || 'bottom';
+        const altoPopoverEstimado = 235;
+
+        // Tope máximo absoluto: si scrollTop supera este valor, el elemento tocaría el borde superior de .muni-main
+        const maxScrollSeguro = Math.max(0, Math.floor(elTopDentroMain - paddingSup));
+        const topActualRel = elRect.top - mainRect.top;
+        const bottomActualRel = elRect.bottom - mainRect.top;
+
+        let destino = null;
+
+        if (altoEl >= espacioUtil - 20) {
+            // Bloque muy alto (ej: tabla o formulario largo): alinear su parte superior justo bajo la barra roja
+            destino = maxScrollSeguro;
+        } else if (lado === 'bottom') {
+            const cabeAqui = (topActualRel >= paddingSup) && ((bottomActualRel + altoPopoverEstimado + 14) <= altoMain);
+            if (!cabeAqui) {
+                const offsetIdeal = (altoEl + altoPopoverEstimado + 20 <= espacioUtil)
+                    ? paddingSup + Math.min(24, Math.floor((espacioUtil - altoEl - altoPopoverEstimado) / 3))
+                    : paddingSup;
+                destino = Math.min(maxScrollSeguro, Math.max(0, Math.round(elTopDentroMain - offsetIdeal)));
+            }
+        } else if (lado === 'top') {
+            const minTopParaPopoverArriba = paddingSup + altoPopoverEstimado + 14;
+            const cabeAqui = (topActualRel >= minTopParaPopoverArriba) && (bottomActualRel <= altoMain - paddingInf);
+            if (!cabeAqui) {
+                if (altoEl + altoPopoverEstimado + 20 <= espacioUtil) {
+                    destino = Math.min(maxScrollSeguro, Math.max(0, Math.round(elTopDentroMain - minTopParaPopoverArriba)));
+                } else {
+                    destino = maxScrollSeguro;
+                }
+            }
+        } else {
+            const cabeAqui = (topActualRel >= paddingSup) && (bottomActualRel <= altoMain - paddingInf);
+            if (!cabeAqui) {
+                const offsetCentro = paddingSup + Math.max(0, Math.floor((espacioUtil - altoEl) / 2));
+                destino = Math.min(maxScrollSeguro, Math.max(0, Math.round(elTopDentroMain - offsetCentro)));
+            }
+        }
+
+        // Garantía estricta: nunca permitir que el elemento quede más arriba que paddingSup debajo de la barra roja
+        if (destino === null && topActualRel < paddingSup) {
+            destino = maxScrollSeguro;
+        }
+
+        if (destino !== null) {
+            destino = Math.min(maxScrollSeguro, Math.max(0, Math.round(destino)));
+            if (Math.abs(main.scrollTop - destino) > 1) {
+                main.scrollTop = destino;
+            }
+        }
+    }
+
+    // =========================================================================
     // EJECUTOR PRINCIPAL DE DRIVER.JS
     // =========================================================================
     function iniciarTour(tourId, opciones) {
@@ -179,7 +319,8 @@
             try { activeDriver.destroy(); } catch (e) {}
             activeDriver = null;
         }
-
+        desactivarBloqueoScrollDriver();
+        document.body.classList.remove('sgr-tour-in-main', 'sgr-tour-no-anim');
         cerrarCentroAyuda();
 
         const pasosValidos = definicion.steps.filter(elementoEsSeleccionable);
@@ -193,8 +334,25 @@
             return;
         }
 
-        // Preparar collapse si el primer paso lo necesita
+        const main = obtenerContenedorScroll();
+
+        // Congelar animaciones de entrada ANTES de medir la posición del primer paso
+        document.body.classList.add('sgr-tour-no-anim');
+        void document.body.offsetHeight;
+
+        // Preparar collapse y posicionar instantáneamente .muni-main antes de arrancar Driver.js
         prepararCollapseParaPaso(pasosValidos[0]);
+        asegurarVisibilidadBajoTopbar(pasosValidos[0].element, pasosValidos[0].popover && pasosValidos[0].popover.side);
+
+        let settleTimer = null;
+        function programarReajustePostAnimacion(elementoOSelector, lado) {
+            if (settleTimer) window.clearTimeout(settleTimer);
+            settleTimer = window.setTimeout(() => {
+                if (!activeDriver) return;
+                asegurarVisibilidadBajoTopbar(elementoOSelector, lado);
+                activeDriver.refresh();
+            }, 260);
+        }
 
         const pasosDriver = pasosValidos.map((paso, idx) => {
             return {
@@ -202,20 +360,30 @@
                 popover: Object.assign({}, paso.popover, {
                     onNextClick: function () {
                         if (idx + 1 < pasosValidos.length) {
-                            prepararCollapseParaPaso(pasosValidos[idx + 1]);
-                            window.setTimeout(() => {
-                                if (activeDriver) activeDriver.moveNext();
-                            }, 60);
+                            const siguiente = pasosValidos[idx + 1];
+                            prepararCollapseParaPaso(siguiente);
+                            window.requestAnimationFrame(() => {
+                                asegurarVisibilidadBajoTopbar(siguiente.element, siguiente.popover && siguiente.popover.side);
+                                if (activeDriver) {
+                                    activeDriver.moveNext();
+                                    programarReajustePostAnimacion(siguiente.element, siguiente.popover && siguiente.popover.side);
+                                }
+                            });
                         } else {
                             if (activeDriver) activeDriver.destroy();
                         }
                     },
                     onPrevClick: function () {
                         if (idx - 1 >= 0) {
-                            prepararCollapseParaPaso(pasosValidos[idx - 1]);
-                            window.setTimeout(() => {
-                                if (activeDriver) activeDriver.movePrevious();
-                            }, 60);
+                            const anterior = pasosValidos[idx - 1];
+                            prepararCollapseParaPaso(anterior);
+                            window.requestAnimationFrame(() => {
+                                asegurarVisibilidadBajoTopbar(anterior.element, anterior.popover && anterior.popover.side);
+                                if (activeDriver) {
+                                    activeDriver.movePrevious();
+                                    programarReajustePostAnimacion(anterior.element, anterior.popover && anterior.popover.side);
+                                }
+                            });
                         }
                     }
                 })
@@ -231,33 +399,95 @@
             }
         }
 
+        let rafRefresh = null;
+        const onViewportChange = function () {
+            if (!activeDriver) return;
+            if (rafRefresh) window.cancelAnimationFrame(rafRefresh);
+            rafRefresh = window.requestAnimationFrame(() => {
+                if (activeDriver) activeDriver.refresh();
+            });
+        };
+
+        window.addEventListener('resize', onViewportChange);
+        if (main) {
+            main.addEventListener('scroll', onViewportChange, { passive: true });
+        }
+
+        function limpiarListeners() {
+            desactivarBloqueoScrollDriver();
+            document.body.classList.remove('sgr-tour-in-main', 'sgr-tour-no-anim');
+            window.removeEventListener('resize', onViewportChange);
+            if (main) {
+                main.removeEventListener('scroll', onViewportChange);
+            }
+            if (rafRefresh) {
+                window.cancelAnimationFrame(rafRefresh);
+                rafRefresh = null;
+            }
+            if (settleTimer) {
+                window.clearTimeout(settleTimer);
+                settleTimer = null;
+            }
+        }
+
+        activarBloqueoScrollDriver();
+
         activeDriver = driverFactory({
             showProgress: true,
             allowClose: true,
             animate: true,
-            smoothScroll: true,
+            smoothScroll: false,
             overlayColor: 'rgba(15, 23, 42, 0.72)',
-            stagePadding: 8,
-            stageRadius: 12,
+            stagePadding: 6,
+            stageRadius: 10,
             popoverClass: 'sgr-driver-popover',
             nextBtnText: 'Siguiente →',
             prevBtnText: '← Anterior',
             doneBtnText: 'Entendido ✓',
             progressText: 'Paso {{current}} de {{total}}',
             steps: pasosDriver,
+            onHighlightStarted: function (element, step) {
+                if (element) {
+                    const lado = step && step.popover ? step.popover.side : 'bottom';
+                    asegurarVisibilidadBajoTopbar(element, lado);
+                }
+            },
+            onHighlighted: function (element, step) {
+                actualizarEscudoTopbar(element);
+                if (!element || element.closest('.muni-topbar') || element.closest('.muni-sidebar')) {
+                    return;
+                }
+                const limite = obtenerAlturaTopbar() + 16;
+                const rect = element.getBoundingClientRect();
+                if (rect.top < limite) {
+                    const lado = step && step.popover ? step.popover.side : 'bottom';
+                    asegurarVisibilidadBajoTopbar(element, lado);
+                }
+                window.requestAnimationFrame(() => {
+                    if (activeDriver) activeDriver.refresh();
+                });
+            },
             onDestroyStarted: function () {
                 finalizarMarcado();
+                limpiarListeners();
                 if (activeDriver) {
                     activeDriver.destroy();
                 }
             },
             onDestroyed: function () {
                 finalizarMarcado();
+                limpiarListeners();
                 activeDriver = null;
             }
         });
 
-        activeDriver.drive();
+        try {
+            activeDriver.drive();
+            programarReajustePostAnimacion(pasosValidos[0].element, pasosValidos[0].popover && pasosValidos[0].popover.side);
+        } catch (err) {
+            limpiarListeners();
+            throw err;
+        }
     }
 
     // =========================================================================

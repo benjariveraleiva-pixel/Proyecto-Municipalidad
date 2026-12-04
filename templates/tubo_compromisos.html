@@ -20,7 +20,8 @@
             </div>
         {% endif %}
 
-        <form method="post" class="row g-3" data-tour="tubo-formulario">
+        <div class="sgr-tour-wrap" data-tour="tubo-formulario">
+        <form method="post" class="row g-3">
             {% csrf_token %}
             <div class="col-md-3"><label class="small fw-bold">Fecha Actividad</label>{{ form.fecha_actividad }}</div>
             <div class="col-md-4"><label class="small fw-bold">Meta Asociada</label>{{ form.meta_asignada }}</div>
@@ -41,11 +42,13 @@
                 <button type="submit" class="btn-muni w-100 justify-content-center">Guardar en el Tubo</button>
             </div>
         </form>
+        </div>
     </div>
 </div>
 
 <div class="muni-card animate-fade-up delay-1">
-    <form method="get" action="{% url 'tubo_compromisos' %}" class="row g-2 mb-3 align-items-center pb-3 border-bottom" data-tour="tubo-buscador">
+    <div class="sgr-tour-wrap mb-3 pb-3 border-bottom" data-tour="tubo-buscador">
+    <form method="get" action="{% url 'tubo_compromisos' %}" class="row g-2 align-items-center">
         <div class="col-md-6">
             <div class="input-group">
                 <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
@@ -67,6 +70,7 @@
             </span>
         </div>
     </form>
+    </div>
 
     <div class="table-responsive" data-tour="tubo-tabla">
         <table class="table-muni" id="tablaTubo">
@@ -151,6 +155,16 @@
 
 <script>
     var timerBusqueda = null;
+    var busquedaServidorActiva = "{{ q|escapejs }}".trim().length > 0;
+    var urlBaseTubo = "{% url 'tubo_compromisos' %}";
+
+    function recargarSinBusquedaServidor() {
+        var selectEstado = document.querySelector('select[name="estado"]');
+        var estadoVal = selectEstado ? selectEstado.value.trim() : "";
+        window.location.href = estadoVal
+            ? (urlBaseTubo + "?estado=" + encodeURIComponent(estadoVal))
+            : urlBaseTubo;
+    }
 
     function normalizarTexto(str) {
         return str
@@ -164,11 +178,15 @@
 
     function programarFiltroTubo() {
         clearTimeout(timerBusqueda);
-        timerBusqueda = setTimeout(filtrarEnVivo, 150);
+        timerBusqueda = setTimeout(filtrarEnVivo, 180);
     }
 
     function filtrarEnVivo() {
         var input = document.getElementById("buscadorTubo");
+        if (busquedaServidorActiva && input.value.trim() === "") {
+            recargarSinBusquedaServidor();
+            return;
+        }
         var filtro = normalizarTexto(input.value);
         var filas = document.querySelectorAll("#cuerpoTablaTubo tr.fila-dato");
         var filaVacia = document.getElementById("filaSinResultados");
@@ -197,6 +215,10 @@
     function limpiarBuscadorTubo() {
         var input = document.getElementById("buscadorTubo");
         input.value = "";
+        if (busquedaServidorActiva) {
+            recargarSinBusquedaServidor();
+            return;
+        }
         filtrarEnVivo();
     }
 </script>

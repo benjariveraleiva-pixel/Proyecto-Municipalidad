@@ -9,19 +9,23 @@
             </h4>
             <small class="text-muted">Trazabilidad completa de acciones institucionales, historial de cambios y exportación a Excel (CSV)</small>
         </div>
-        <div class="d-flex gap-2" data-tour="rep-exportar">
+        <div class="d-flex flex-wrap gap-2" data-tour="rep-exportar">
             <a href="{% url 'exportar_reporte_csv' %}?tipo=actividades" class="btn-muni text-decoration-none">
-                <i class="bi bi-file-earmark-spreadsheet-fill me-1"></i>Descargar Reporte Actividades (CSV)
+                <i class="bi bi-file-earmark-spreadsheet-fill me-1"></i>Reporte Actividades (CSV)
             </a>
             <a href="{% url 'exportar_reporte_csv' %}?tipo=bitacora" class="btn-muni-outline text-decoration-none">
-                <i class="bi bi-shield-check me-1"></i>Descargar Bitácora Auditoría (CSV)
+                <i class="bi bi-shield-check me-1"></i>Bitácora Auditoría (CSV)
+            </a>
+            <a href="{% url 'exportar_reporte_csv' %}?tipo=incidentes_anci" class="btn btn-sm btn-dark fw-semibold d-inline-flex align-items-center px-3 text-decoration-none" title="Exportar informe técnico de alertas e incidentes (Ley N° 21.663 - ANCI / CSIRT)">
+                <i class="bi bi-shield-exclamation me-1 text-warning"></i>Informe Incidentes ANCI (CSV)
             </a>
         </div>
     </div>
 </div>
 
 <!-- Resumen Ejecutivo -->
-<div class="row g-3 mb-4 animate-fade-up delay-1" data-tour="rep-resumen">
+<div class="sgr-tour-wrap mb-4" data-tour="rep-resumen">
+<div class="row g-3 animate-fade-up delay-1">
     <div class="col-md-2">
         <div class="muni-card text-center p-3">
             <small class="text-muted fw-semibold d-block">Total Actividades</small>
@@ -59,11 +63,63 @@
         </div>
     </div>
 </div>
+</div>
+
+<!-- Panel de Ciberseguridad y Reporte Temprano ANCI / CSIRT (Ley N° 21.663) -->
+<div class="muni-card mb-4 animate-fade-up delay-1 border-start border-4" style="border-left-color: var(--muni-crimson) !important;">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h6 class="fw-bold mb-0" style="color: var(--muni-granate);">
+                <i class="bi bi-shield-lock-fill me-2"></i>Monitor de Ciberseguridad e Integridad (Ley N° 21.663 ANCI · Ley N° 21.180)
+            </h6>
+            <small class="text-muted">Bitácora inmutable (retención ≥ 12 meses), control de alertas tempranas CSIRT (3 horas) y sellado SHA-256</small>
+        </div>
+        <span class="badge bg-dark"><i class="bi bi-lock-fill me-1 text-warning"></i>Registro Forense Inmutable</span>
+    </div>
+    <div class="row g-2 small text-center">
+        <div class="col-6 col-md-2">
+            <div class="p-2 rounded border bg-light">
+                <div class="text-muted" style="font-size: 0.72rem;">Alertas (24h)</div>
+                <div class="fw-extrabold fs-5 {% if resumen_seguridad.alertas_24h > 0 %}text-danger{% else %}text-success{% endif %}">{{ resumen_seguridad.alertas_24h }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="p-2 rounded border bg-light">
+                <div class="text-muted" style="font-size: 0.72rem;">Alertas / Críticos</div>
+                <div class="fw-extrabold fs-5 text-warning">{{ resumen_seguridad.criticos_totales }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="p-2 rounded border bg-light">
+                <div class="text-muted" style="font-size: 0.72rem;">Cuentas Bloqueadas</div>
+                <div class="fw-extrabold fs-5 {% if resumen_seguridad.cuentas_bloqueadas > 0 %}text-danger{% else %}text-dark{% endif %}">{{ resumen_seguridad.cuentas_bloqueadas }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="p-2 rounded border bg-light">
+                <div class="text-muted" style="font-size: 0.72rem;">Evidencias SHA-256</div>
+                <div class="fw-extrabold fs-5 text-success">{{ resumen_seguridad.evidencias_selladas }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="p-2 rounded border bg-light">
+                <div class="text-muted" style="font-size: 0.72rem;">Cartas PDF SHA-256</div>
+                <div class="fw-extrabold fs-5 text-success">{{ resumen_seguridad.cartas_pdf_selladas }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="p-2 rounded border bg-light">
+                <div class="text-muted" style="font-size: 0.72rem;">Cuentas con MFA</div>
+                <div class="fw-extrabold fs-5" style="color: var(--muni-granate);">{{ resumen_seguridad.mfa_activos }}</div>
+            </div>
+        </div>
+    </div>
+</div>
 
 <div class="row g-4 animate-fade-up delay-2">
     <!-- Bitácora de Auditoría -->
-    <div class="col-lg-7" data-tour="rep-bitacora">
-        <div class="muni-card h-100">
+    <div class="col-lg-7">
+        <div class="muni-card h-100" data-tour="rep-bitacora">
             <h6 class="fw-bold mb-3" style="color: var(--muni-granate);">
                 <i class="bi bi-journal-text me-2"></i>Bitácora de Seguridad y Auditoría del Sistema
             </h6>
@@ -86,18 +142,26 @@
                 <table class="table-muni">
                     <thead>
                         <tr>
-                            <th>Fecha / Hora</th>
+                            <th>Fecha / IP</th>
                             <th>Funcionario</th>
-                            <th>Módulo</th>
+                            <th>Nivel / Módulo</th>
                             <th>Acción / Detalle</th>
                         </tr>
                     </thead>
                     <tbody id="cuerpoBitacora">
                         {% for b in bitacora %}
                             <tr class="fila-bitacora">
-                                <td class="small text-nowrap">{{ b.fecha_hora|date:"d/m/Y H:i" }}</td>
+                                <td class="small text-nowrap">
+                                    <div>{{ b.fecha_hora|date:"d/m/Y H:i" }}</div>
+                                    {% if b.ip_origen %}<small class="text-muted" style="font-size:0.7rem;"><i class="bi bi-hdd-network me-1"></i>{{ b.ip_origen }}</small>{% endif %}
+                                </td>
                                 <td class="fw-semibold small">{{ b.usuario.nombre_completo|default:"Sistema" }}</td>
-                                <td><span class="badge bg-dark">{{ b.modulo }}</span></td>
+                                <td>
+                                    {% if b.nivel == 'CRITICO' %}<span class="badge bg-danger d-block mb-1">CRÍTICO</span>
+                                    {% elif b.nivel == 'ALERTA' %}<span class="badge bg-warning text-dark d-block mb-1">ALERTA</span>
+                                    {% elif b.nivel == 'ADVERTENCIA' %}<span class="badge bg-info text-dark d-block mb-1">ADVERTENCIA</span>{% endif %}
+                                    <span class="badge bg-dark">{{ b.modulo }}</span>
+                                </td>
                                 <td>
                                     <div class="fw-semibold small">{{ b.accion }}</div>
                                     <small class="text-muted">{{ b.detalle }}</small>
@@ -115,8 +179,8 @@
     </div>
 
     <!-- Historial de Transiciones del Tubo -->
-    <div class="col-lg-5" data-tour="rep-historial-tubo">
-        <div class="muni-card h-100">
+    <div class="col-lg-5">
+        <div class="muni-card h-100" data-tour="rep-historial-tubo">
             <h6 class="fw-bold mb-3" style="color: var(--muni-granate);">
                 <i class="bi bi-clock-history me-2"></i>Historial de Movimientos en el Tubo
             </h6>

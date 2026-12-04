@@ -28,7 +28,8 @@
         <a href="{% url 'dashboard_vencidos' %}{{ query_filtros }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-exclamation-triangle-fill me-1"></i>Vencidos</a>
     </div>
 
-    <form method="get" class="row g-3" data-tour="kpi-filtros">
+    <div class="sgr-tour-wrap" data-tour="kpi-filtros">
+    <form method="get" class="row g-3">
         <div class="{% if es_vista_personal %}col-md-6{% else %}col-md-4{% endif %}">
             <label class="form-label small fw-bold text-muted mb-1">Trimestre</label>
             <select name="trimestre" class="form-select form-select-sm" onchange="this.form.submit()">
@@ -63,9 +64,11 @@
         </div>
         {% endif %}
     </form>
+    </div>
 </div>
 
-<div class="row g-4 mb-4" data-tour="kpi-pend-tarjetas">
+<div class="sgr-tour-wrap mb-4" data-tour="kpi-pend-tarjetas">
+<div class="row g-4">
     <div class="col-md-4">
         <div class="muni-card muni-card-accent">
             <span class="text-muted small fw-semibold">Total Pendientes</span>
@@ -87,6 +90,7 @@
             <small class="text-muted">Desde la fecha de ingreso</small>
         </div>
     </div>
+</div>
 </div>
 
 <div class="muni-card mb-4" data-tour="kpi-pend-grafico">
@@ -129,7 +133,7 @@
                     <td>
                         {% for ev in item.evidencias %}
                             <div class="mb-1">
-                                <a href="{{ ev.archivo.url }}" target="_blank" class="badge bg-light text-dark border text-decoration-none">
+                                <a href="{% url 'descargar_evidencia_segura' ev.id %}" target="_blank" class="badge bg-light text-dark border text-decoration-none">
                                     <i class="bi bi-paperclip text-danger me-1"></i>{{ ev.codigo }}
                                 </a>
                             </div>

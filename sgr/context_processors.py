@@ -1,3 +1,4 @@
+import json
 from django.urls import reverse, NoReverseMatch
 
 
@@ -14,7 +15,7 @@ def tour_context(request):
     por niveles en todas las vistas autenticadas que extienden de base.html.
     """
     if not getattr(request, 'user', None) or not request.user.is_authenticated:
-        return {'sgr_tour_config': None}
+        return {'sgr_tour_config': None, 'sgr_session_guard_json': ''}
 
     user = request.user
     func = getattr(user, 'funcionario', None)
@@ -78,7 +79,42 @@ def tour_context(request):
         'admin_sgr_home': _safe_reverse('admin_sgr_home'),
     }
 
+    # Guardia de cierre de ventana/sesión
+    session_token = request.session.get('sgr_window_token')
+    session_ack = request.session.get('sgr_window_ack', False)
+    es_pagina_html = (
+        request.method == 'GET'
+        and not request.path.startswith('/api/')
+        and request.headers.get('X-Requested-With') != 'XMLHttpRequest'
+    )
+    logout_url = _safe_reverse('logout') + '?razon=ventana_cerrada'
+
+    if not session_token:
+        guard_data = {
+            'needs_logout': True,
+            'init': False,
+            'token': '',
+            'logout_url': logout_url,
+        }
+    elif not session_ack:
+        if es_pagina_html:
+            request.session['sgr_window_ack'] = True
+        guard_data = {
+            'needs_logout': False,
+            'init': True,
+            'token': session_token,
+            'logout_url': logout_url,
+        }
+    else:
+        guard_data = {
+            'needs_logout': False,
+            'init': False,
+            'token': session_token,
+            'logout_url': logout_url,
+        }
+
     return {
+        'sgr_session_guard_json': json.dumps(guard_data),
         'sgr_tour_config': {
             'usuario': {
                 'nombre': nombre,

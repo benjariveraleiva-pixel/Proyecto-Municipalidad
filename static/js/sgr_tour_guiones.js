@@ -1042,17 +1042,31 @@
                     element: '[data-tour="cartas-btn-nueva"]',
                     popover: {
                         title: 'Registrar Nueva Carta u Oficio',
-                        description: 'Abre el formulario de ingreso documental con número de oficio, remitente, destinatario, derivación y fecha de respuesta comprometida.',
+                        description: 'Despliega el formulario documental para ingresar cartas redactadas en texto o subirlas directamente en formato <strong>PDF</strong>.',
                         side: 'left',
                         align: 'center'
+                    }
+                },
+                {
+                    element: '[data-tour="cartas-tipo-doc"]',
+                    openCollapse: '#collapseNuevaCarta',
+                    popover: {
+                        title: 'Selector de Formato: Carta Escrita vs. Documento PDF',
+                        description:
+                            'Elija cómo ingresará el documento:<ul>' +
+                            '<li><strong>Carta Escrita:</strong> exige redactar el cuerpo de la carta sin pedir PDF.</li>' +
+                            '<li><strong>Documento PDF:</strong> exige adjuntar únicamente un archivo <strong>.pdf</strong> (máx. 15 MB) sin exigir texto largo.</li></ul>' +
+                            'En ambos formatos puede completar el campo breve <strong>Asunto / Motivo</strong> para identificar rápidamente cada carta en la tabla.',
+                        side: 'bottom',
+                        align: 'start'
                     }
                 },
                 {
                     element: '[data-tour="cartas-formulario"]',
                     openCollapse: '#collapseNuevaCarta',
                     popover: {
-                        title: 'Datos Documentales de la Carta',
-                        description: 'Registre el número de carta/oficio, delegación, remitente, destinatario, responsable de seguimiento, área derivada y materia.',
+                        title: 'Datos Documentales y Derivación',
+                        description: 'Complete el número de carta/oficio, delegación, remitente, destinatario, responsable de seguimiento, área derivada y fecha comprometida de respuesta.',
                         side: 'bottom',
                         align: 'start'
                     }
@@ -1061,9 +1075,9 @@
                     element: '[data-tour="cartas-tabla"]',
                     closeCollapse: '#collapseNuevaCarta',
                     popover: {
-                        title: 'Flujo Propio y Pronunciamiento',
+                        title: 'Lector Profesional de Cartas, Estados y Pronunciamiento',
                         description:
-                            'Cada carta tiene su propio flujo documental independiente del Tubo de Compromisos. Desde la columna derecha puede actualizar su <strong>estado</strong> y dejar registrado el <strong>pronunciamiento</strong> oficial.',
+                            'El listado muestra el tipo de documento (<strong>Carta Escrita</strong> o <strong>PDF</strong>), el asunto resumido y el botón <strong>Leer Carta</strong>, que abre un <strong>visor institucional completo</strong> (formato documento o visor PDF integrado con descarga). Desde la columna derecha actualiza el estado y registra el pronunciamiento oficial.',
                         side: 'top',
                         align: 'start'
                     }

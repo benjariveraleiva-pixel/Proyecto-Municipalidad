@@ -449,3 +449,78 @@
 .driver-popover.sgr-driver-popover .driver-popover-close-btn:hover {
     color: var(--muni-crimson, #A51C30);
 }
+
+/* ==================== LAYOUT DE SCROLL DEDICADO BAJO LA BARRA ROJA ==================== */
+/* Al convertir .muni-main en el único contenedor con scroll (exactamente debajo de los 70px
+   de la barra roja fija), el contenido y los recortes del tour jamás pueden meterse debajo
+   de la cabecera superior ni por scroll automático ni por foco del navegador. */
+html,
+body {
+    height: 100%;
+    overflow: hidden !important;
+    scroll-behavior: auto !important;
+}
+
+.muni-main {
+    position: fixed;
+    top: var(--topbar-height, 70px);
+    left: var(--sidebar-width, 270px);
+    right: 0;
+    bottom: 0;
+    margin: 0 !important;
+    min-height: 0 !important;
+    padding: 2rem;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scroll-behavior: auto !important;
+    scroll-padding-top: 24px;
+    scroll-padding-bottom: 36px;
+}
+
+/* Contenedor neutro (BFC sin recorte de sombras/dropdowns) para envolver .row.g-*
+   eliminando el desborde negativo de márgenes de Bootstrap en TODOS los módulos */
+.sgr-tour-wrap {
+    display: flow-root;
+}
+
+[data-tour] {
+    scroll-margin-top: 24px !important;
+    scroll-margin-bottom: 36px !important;
+}
+
+/* Escudo superior del Tour Virtual:
+   Cuando el paso actual resalta un elemento dentro de .muni-main, recorta físicamente el
+   overlay SVG de Driver.js en y = 70px y cubre la franja superior con el mismo velo oscuro
+   para que NINGÚN recorte pueda traspasar jamás la barra roja superior. */
+.sgr-topbar-tour-mask {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--topbar-height, 70px);
+    background: rgba(15, 23, 42, 0.72);
+    z-index: 10001;
+    pointer-events: none;
+}
+
+body.driver-active.sgr-tour-in-main svg.driver-overlay {
+    clip-path: inset(var(--topbar-height, 70px) 0 0 0);
+}
+
+body.driver-active.sgr-tour-in-main .sgr-topbar-tour-mask {
+    display: block;
+}
+
+/* Congelar animaciones de entrada y elevación hover antes y durante el tour */
+body.sgr-tour-no-anim .animate-fade-up,
+body.driver-active .animate-fade-up {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+}
+
+body.driver-active .muni-card:hover,
+body.driver-active .kpi-link-card:hover {
+    transform: none !important;
+}

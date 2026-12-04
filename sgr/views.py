@@ -1,5 +1,7 @@
 import csv
 import json
+import mimetypes
+import uuid
 import os
 import random
 import string
@@ -14,13 +16,25 @@ from django.contrib.messages.views import SuccessMessageMixin
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db.models import Q, Sum
-from django.http import HttpResponse, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse_lazy
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views.generic import ListView, CreateView, UpdateView
 
+from .security_utils import (
+    obtener_ip_cliente,
+    registrar_evento_auditoria,
+    ip_esta_bloqueada,
+    registrar_fallo_ip,
+    limpiar_fallos_ip,
+    validar_fortaleza_clave,
+    validar_archivo_seguro,
+    verificar_integridad_campo_archivo,
+    sanear_fila_csv,
+    EXTENSIONES_EVIDENCIA,
+)
 from .models import (
     Delegacion, Funcionario, Trimestre, Territorio, AsignacionMeta, Actividad,
     TuboCarta, BitacoraAuditoria, HistorialTubo, Vecino, JuntaVecinos,
@@ -109,19 +123,65 @@ def enviar_correo_institucional(destinatario, asunto, cuerpo):
             server.send_message(msg)
 
 
+def _completar_login_sesion(request, user, func, detalle_extra='Ingreso exitoso al SGR'):
+    ip = obtener_ip_cliente(request)
+    limpiar_fallos_ip(ip)
+    if func:
+        func.intentos_fallidos = 0
+        func.bloqueado_hasta = None
+        func.ultimo_acceso = timezone.now()
+        func.save(update_fields=['intentos_fallidos', 'bloqueado_hasta', 'ultimo_acceso'])
+    registrar_evento_auditoria(
+        request,
+        modulo='Seguridad',
+        accion='Inicio de Sesión',
+        detalle=f"{detalle_extra} (usuario: {user.username})",
+        usuario=func,
+        nivel='INFO',
+    )
+    login(request, user)
+    request.session['sgr_window_token'] = uuid.uuid4().hex
+    request.session['sgr_window_ack'] = False
+
+
 def login_institucional(request):
     if request.user.is_authenticated:
         return redirect('dashboard_inicio')
 
     if request.method == 'POST':
+        ip = obtener_ip_cliente(request)
         identificador = request.POST.get('username', '').strip()
         clave = request.POST.get('password', '')
+
+        # Rate Limiting por IP (Ley N° 21.663 / ANCI)
+        if ip_esta_bloqueada(ip):
+            registrar_evento_auditoria(
+                request,
+                modulo='Seguridad',
+                accion='Bloqueo por Fuerza Bruta (IP)',
+                detalle=f"Intento bloqueado desde IP restringida ({ip}) para identificador '{identificador[:60]}'.",
+                usuario=None,
+                nivel='ALERTA',
+            )
+            messages.error(
+                request,
+                "Demasiados intentos fallidos desde esta dirección de red. Por seguridad, espere 15 minutos antes de reintentar."
+            )
+            return render(request, 'login.html')
 
         func = Funcionario.objects.filter(
             Q(user__username__iexact=identificador) | Q(correo__iexact=identificador)
         ).select_related('user').first()
 
         if func and func.bloqueado_hasta and func.bloqueado_hasta > timezone.now():
+            registrar_evento_auditoria(
+                request,
+                modulo='Seguridad',
+                accion='Acceso Denegado (Cuenta Bloqueada)',
+                detalle=f"Intento de acceso sobre cuenta bloqueada: {func.user.username}.",
+                usuario=func,
+                nivel='ADVERTENCIA',
+            )
             messages.error(request, "Cuenta bloqueada temporalmente por múltiples intentos fallidos. Intente más tarde.")
             return render(request, 'login.html')
 
@@ -129,34 +189,160 @@ def login_institucional(request):
         user = authenticate(request, username=username_real, password=clave)
 
         if user is not None:
-            if func:
-                func.intentos_fallidos = 0
-                func.bloqueado_hasta = None
-                func.ultimo_acceso = timezone.now()
-                func.save()
-                BitacoraAuditoria.objects.create(
-                    usuario=func, modulo='Seguridad', accion='Inicio de Sesión', detalle='Ingreso exitoso al SGR'
+            # Doble Factor de Autenticación (MFA opcional activado en la cuenta)
+            if func and func.mfa_habilitado and func.correo:
+                codigo = f"{random.randint(100000, 999999)}"
+                func.codigo_mfa = codigo
+                func.codigo_mfa_expiracion = timezone.now() + timezone.timedelta(minutes=5)
+                func.save(update_fields=['codigo_mfa', 'codigo_mfa_expiracion'])
+
+                asunto = "Código de Verificación MFA (2FA) | SGR Municipalidad de La Serena"
+                cuerpo = (
+                    f"Hola {func.nombre_completo},\n\n"
+                    f"Se ha iniciado sesión con sus credenciales en el Sistema de Gestión de Resultados (SGR).\n\n"
+                    f"Su código de verificación en dos pasos (MFA) es: {codigo}\n\n"
+                    f"Este código expira en 5 minutos. Si usted no solicitó este acceso, cambie su contraseña de inmediato y reporte al encargado de seguridad.\n\n"
+                    f"Dirección IP detectada: {ip or 'No disponible'}\n"
+                    f"Ilustre Municipalidad de La Serena"
                 )
-            login(request, user)
+                try:
+                    enviar_correo_institucional(func.correo, asunto, cuerpo)
+                    request.session['mfa_pending_user_id'] = user.id
+                    request.session['mfa_pending_intentos'] = 0
+                    registrar_evento_auditoria(
+                        request,
+                        modulo='Seguridad',
+                        accion='Desafío MFA Enviado',
+                        detalle=f"Código 2FA enviado al correo institucional de {func.user.username}.",
+                        usuario=func,
+                        nivel='INFO',
+                    )
+                    messages.info(request, f"Se envió un código de verificación (MFA) a su correo registrado ({func.correo}).")
+                    return redirect('verificar_mfa')
+                except Exception as exc:
+                    registrar_evento_auditoria(
+                        request,
+                        modulo='Seguridad',
+                        accion='Error Envío MFA',
+                        detalle=f"No se pudo enviar código MFA a {func.correo}: {str(exc)[:180]}",
+                        usuario=func,
+                        nivel='ALERTA',
+                    )
+                    messages.error(request, "No se pudo enviar el código MFA por correo. Verifique la configuración SMTP o contacte al administrador.")
+                    return render(request, 'login.html')
+
+            _completar_login_sesion(request, user, func)
             if func and func.debe_cambiar_clave:
                 messages.warning(request, "Por seguridad institucional, debe definir su contraseña personal definitiva antes de continuar.")
                 return redirect('cambiar_clave_obligatorio')
             return redirect('dashboard_inicio')
         else:
+            ip_bloqueada_ahora = registrar_fallo_ip(ip)
+            nivel_evento = 'ALERTA' if ip_bloqueada_ahora else 'ADVERTENCIA'
+            accion_evento = 'Bloqueo de IP por Intentos Fallidos' if ip_bloqueada_ahora else 'Intento de Acceso Fallido'
+
             if func:
                 func.intentos_fallidos += 1
                 if func.intentos_fallidos >= 5:
                     func.bloqueado_hasta = timezone.now() + timezone.timedelta(minutes=15)
-                func.save()
+                    nivel_evento = 'ALERTA'
+                    accion_evento = 'Cuenta Bloqueada por Fuerza Bruta'
+                func.save(update_fields=['intentos_fallidos', 'bloqueado_hasta'])
+
+            registrar_evento_auditoria(
+                request,
+                modulo='Seguridad',
+                accion=accion_evento,
+                detalle=f"Credenciales inválidas para identificador '{identificador[:60]}' desde IP {ip or 'desconocida'}.",
+                usuario=func,
+                nivel=nivel_evento,
+            )
             messages.error(request, "Credenciales incorrectas. Verifique su usuario y contraseña.")
 
     return render(request, 'login.html')
 
 
-@login_required(login_url='login')
+def verificar_mfa_view(request):
+    user_id = request.session.get('mfa_pending_user_id')
+    if not user_id:
+        messages.error(request, "No existe una verificación MFA activa. Inicie sesión nuevamente.")
+        return redirect('login')
+
+    user = get_object_or_404(User, id=user_id)
+    func = getattr(user, 'funcionario', None)
+    if not func:
+        request.session.pop('mfa_pending_user_id', None)
+        return redirect('login')
+
+    if request.method == 'POST':
+        codigo_ingresado = request.POST.get('codigo', '').strip()
+        if not func.codigo_mfa or not func.codigo_mfa_expiracion or func.codigo_mfa_expiracion < timezone.now():
+            request.session.pop('mfa_pending_user_id', None)
+            registrar_evento_auditoria(
+                request,
+                modulo='Seguridad',
+                accion='Código MFA Expirado',
+                detalle=f"El código 2FA de {user.username} expiró antes de completarse.",
+                usuario=func,
+                nivel='ADVERTENCIA',
+            )
+            messages.error(request, "El código MFA expiró. Inicie sesión nuevamente para recibir uno nuevo.")
+            return redirect('login')
+
+        if codigo_ingresado == func.codigo_mfa:
+            func.codigo_mfa = None
+            func.codigo_mfa_expiracion = None
+            func.save(update_fields=['codigo_mfa', 'codigo_mfa_expiracion'])
+            request.session.pop('mfa_pending_user_id', None)
+            request.session.pop('mfa_pending_intentos', None)
+
+            _completar_login_sesion(request, user, func, detalle_extra='Ingreso exitoso con Doble Factor (MFA)')
+            if func.debe_cambiar_clave:
+                messages.warning(request, "Por seguridad institucional, debe definir su contraseña personal definitiva.")
+                return redirect('cambiar_clave_obligatorio')
+            return redirect('dashboard_inicio')
+        else:
+            intentos = int(request.session.get('mfa_pending_intentos', 0)) + 1
+            request.session['mfa_pending_intentos'] = intentos
+            registrar_evento_auditoria(
+                request,
+                modulo='Seguridad',
+                accion='Código MFA Incorrecto',
+                detalle=f"Intento fallido #{intentos} de verificación 2FA para {user.username}.",
+                usuario=func,
+                nivel='ALERTA' if intentos >= 3 else 'ADVERTENCIA',
+            )
+            if intentos >= 3:
+                func.codigo_mfa = None
+                func.codigo_mfa_expiracion = None
+                func.save(update_fields=['codigo_mfa', 'codigo_mfa_expiracion'])
+                request.session.pop('mfa_pending_user_id', None)
+                request.session.pop('mfa_pending_intentos', None)
+                messages.error(request, "Demasiados intentos fallidos de código MFA. Inicie sesión nuevamente.")
+                return redirect('login')
+            messages.error(request, "Código MFA incorrecto. Verifique el correo e intente nuevamente.")
+
+    return render(request, 'verificar_mfa.html', {'funcionario': func})
+
+
 def cerrar_sesion(request):
-    logout(request)
-    messages.info(request, "Ha cerrado su sesión institucional correctamente.")
+    razon = request.GET.get('razon', '').strip()
+    if request.user.is_authenticated:
+        func = getattr(request.user, 'funcionario', None)
+        motivo = 'Cierre automático al cerrar ventana' if razon == 'ventana_cerrada' else 'Cierre manual de sesión'
+        registrar_evento_auditoria(
+            request,
+            modulo='Seguridad',
+            accion='Cierre de Sesión',
+            detalle=f"{motivo} (usuario: {request.user.username}).",
+            usuario=func,
+            nivel='INFO',
+        )
+        logout(request)
+    if razon == 'ventana_cerrada':
+        messages.info(request, "Por seguridad, su sesión se cerró automáticamente al cerrar la ventana. Inicie sesión nuevamente.")
+    else:
+        messages.info(request, "Ha cerrado su sesión institucional correctamente.")
     return redirect('login')
 
 
@@ -1182,13 +1368,10 @@ def seguimiento_avanzar_view(request, pk):
     archivo = request.FILES.get('archivo_evidencia')
 
     if archivo:
-        ext = os.path.splitext(archivo.name)[1].lower()
-        permitidos = ['.jpg', '.jpeg', '.png', '.pdf', '.doc', '.docx', '.xls', '.xlsx']
-        if ext not in permitidos:
-            messages.error(request, "Formato de evidencia no permitido. Use JPG, PNG, PDF, Word o Excel.")
-            return redirect('seguimiento_detalle', pk=pk)
-        if archivo.size > 10 * 1024 * 1024:
-            messages.error(request, "El archivo supera el límite máximo de 10 MB.")
+        try:
+            validar_archivo_seguro(archivo, extensiones_permitidas=EXTENSIONES_EVIDENCIA, max_mb=15)
+        except ValidationError as exc:
+            messages.error(request, exc.messages[0] if getattr(exc, 'messages', None) else str(exc))
             return redirect('seguimiento_detalle', pk=pk)
 
     # Etapas operativas 2, 3 y 4
@@ -1517,13 +1700,25 @@ def tubo_cartas_view(request):
     es_admin = request.user.is_superuser or (func_actual and func_actual.es_admin)
 
     if request.method == 'POST':
-        form = TuboCartaForm(request.POST)
+        form = TuboCartaForm(request.POST, request.FILES)
         if form.is_valid():
             carta = form.save()
+            if func_actual:
+                BitacoraAuditoria.objects.create(
+                    usuario=func_actual,
+                    modulo='Tubo de Cartas',
+                    accion='Registro de Carta',
+                    detalle=f"Carta {carta.codigo} (N° {carta.numero_carta}, formato {carta.get_tipo_documento_display()}) registrada."
+                )
             messages.success(request, f"Carta {carta.codigo} (N° {carta.numero_carta}) registrada exitosamente.")
             return redirect('tubo_cartas')
+        else:
+            messages.error(request, "No se pudo registrar la carta. Revise los campos marcados en el formulario.")
     else:
-        form = TuboCartaForm(initial={'delegacion': func_actual.delegacion if func_actual else None})
+        form = TuboCartaForm(initial={
+            'delegacion': func_actual.delegacion if func_actual else None,
+            'tipo_documento': 'ESCRITA',
+        })
 
     estado_filtro = request.GET.get('estado', '')
     cartas = TuboCarta.objects.select_related('delegacion', 'responsable_seguimiento').order_by('-id')
@@ -2155,12 +2350,13 @@ def cambiar_clave_obligatorio_view(request):
         nueva_clave = request.POST.get('nueva_clave', '').strip()
         confirmar_clave = request.POST.get('confirmar_clave', '').strip()
 
-        if len(nueva_clave) < 8:
-            messages.error(request, "La nueva contraseña debe tener al menos 8 caracteres.")
+        errores_clave = validar_fortaleza_clave(nueva_clave)
+        if errores_clave:
+            messages.error(request, "La contraseña no cumple la política de seguridad: " + " ".join(errores_clave))
         elif nueva_clave != confirmar_clave:
             messages.error(request, "Las contraseñas ingresadas no coinciden.")
-        elif nueva_clave == 'muni2026':
-            messages.error(request, "No puede utilizar la contraseña genérica de demostración. Elija una personal.")
+        elif request.user.check_password(nueva_clave):
+            messages.error(request, "La nueva contraseña no puede ser igual a su contraseña anterior.")
         else:
             user = request.user
             user.set_password(nueva_clave)
@@ -2170,13 +2366,17 @@ def cambiar_clave_obligatorio_view(request):
             if func:
                 func.debe_cambiar_clave = False
                 func.estado = 'ACTIVO'
-                func.save()
-                BitacoraAuditoria.objects.create(
-                    usuario=func,
-                    modulo='Seguridad',
-                    accion='Activación de Cuenta / Cambio de Clave',
-                    detalle='El funcionario estableció su contraseña definitiva y activó su cuenta.'
-                )
+                func.acepto_confidencialidad = True
+                func.fecha_confidencialidad = timezone.now()
+                func.save(update_fields=['debe_cambiar_clave', 'estado', 'acepto_confidencialidad', 'fecha_confidencialidad'])
+            registrar_evento_auditoria(
+                request,
+                modulo='Seguridad',
+                accion='Activación de Cuenta / Cambio de Clave',
+                detalle=f"El funcionario ({user.username}) estableció su contraseña robusta definitiva y activó su cuenta.",
+                usuario=func,
+                nivel='INFO',
+            )
 
             messages.success(request, "¡Cuenta activada con éxito! Su contraseña definitiva ha sido guardada.")
             return redirect('dashboard_inicio')
@@ -2271,10 +2471,13 @@ def nueva_clave_recuperacion_view(request):
         nueva_clave = request.POST.get('nueva_clave', '').strip()
         confirmar_clave = request.POST.get('confirmar_clave', '').strip()
 
-        if len(nueva_clave) < 8:
-            messages.error(request, "La contraseña debe tener al menos 8 caracteres.")
+        errores_clave = validar_fortaleza_clave(nueva_clave)
+        if errores_clave:
+            messages.error(request, "La contraseña no cumple la política de seguridad: " + " ".join(errores_clave))
         elif nueva_clave != confirmar_clave:
             messages.error(request, "Las contraseñas no coinciden.")
+        elif func.user.check_password(nueva_clave):
+            messages.error(request, "Por seguridad, la nueva contraseña debe ser distinta a la anterior.")
         else:
             func.user.set_password(nueva_clave)
             func.user.save()
@@ -2283,7 +2486,7 @@ def nueva_clave_recuperacion_view(request):
             func.estado = 'ACTIVO'
             func.intentos_fallidos = 0
             func.bloqueado_hasta = None
-            func.save()
+            func.save(update_fields=['debe_cambiar_clave', 'estado', 'intentos_fallidos', 'bloqueado_hasta'])
 
             request.session.pop('reset_autorizado_id', None)
             request.session.pop('reset_identificador', None)
@@ -2297,11 +2500,13 @@ def nueva_clave_recuperacion_view(request):
             except Exception:
                 pass
 
-            BitacoraAuditoria.objects.create(
-                usuario=func,
+            registrar_evento_auditoria(
+                request,
                 modulo='Seguridad',
                 accion='Contraseña Restablecida por Código',
-                detalle='El usuario restableció su contraseña exitosamente mediante código de correo.'
+                detalle=f"El usuario {func.user.username} restableció su contraseña mediante código de correo.",
+                usuario=func,
+                nivel='INFO',
             )
 
             messages.success(request, "¡Su contraseña ha sido actualizada con éxito! Ya puede iniciar sesión.")
@@ -2358,7 +2563,7 @@ def gestiones_sociales_view(request):
 
     return render(request, 'gestiones_sociales.html', {
         'gestiones': gestiones,
-        'vecinos': Vecino.objects.filter(activo=True).order_by('nombres'),
+        'vecinos': Vecino.objects.filter(activo=True, anonimizado=False, bloqueo_datos=False).order_by('nombres'),
         'q': q,
     })
 
@@ -2440,19 +2645,37 @@ def reportes_bitacora_view(request):
 
     modulos_disponibles = BitacoraAuditoria.objects.values_list('modulo', flat=True).distinct()
 
+    # Panel de Monitoreo de Incidentes de Ciberseguridad (Ley N° 21.663 - ANCI / CSIRT 3h)
+    hace_24h = timezone.now() - timezone.timedelta(hours=24)
+    alertas_qs = BitacoraAuditoria.objects.filter(nivel__in=['ADVERTENCIA', 'ALERTA', 'CRITICO']).select_related('usuario').order_by('-fecha_hora')
+    if not es_admin_o_verif and func_actual:
+        alertas_qs = alertas_qs.filter(Q(usuario__delegacion=func_actual.delegacion) | Q(usuario__isnull=True))
+
+    resumen_seguridad = {
+        'alertas_24h': alertas_qs.filter(fecha_hora__gte=hace_24h).count(),
+        'criticos_totales': alertas_qs.filter(nivel__in=['ALERTA', 'CRITICO']).count(),
+        'cuentas_bloqueadas': Funcionario.objects.filter(bloqueado_hasta__gt=timezone.now()).count(),
+        'evidencias_selladas': Evidencia.objects.exclude(hash_sha256='').count(),
+        'cartas_pdf_selladas': TuboCarta.objects.filter(tipo_documento='PDF').exclude(hash_sha256='').count(),
+        'mfa_activos': Funcionario.objects.filter(mfa_habilitado=True).count(),
+    }
+
     return render(request, 'reportes_bitacora.html', {
-        'bitacora': bitacora[:100],
+        'bitacora': bitacora[:120],
+        'alertas_seguridad': alertas_qs[:25],
+        'resumen_seguridad': resumen_seguridad,
         'historial_tubo': historial_tubo[:30],
         'resumen': resumen_sistema,
         'modulos_disponibles': modulos_disponibles,
         'modulo_filtro': modulo_filtro,
         'q': q_bitacora,
+        'es_admin_seguridad': bool(request.user.is_superuser or (func_actual and func_actual.es_admin)),
     })
 
 
 @roles_requeridos('ADMIN', 'DELEGADO', 'VERIFICADOR')
 def exportar_reporte_csv(request):
-    tipo = request.GET.get('tipo', 'actividades')
+    tipo = request.GET.get('tipo', 'actividades').strip()
     func_actual = getattr(request.user, 'funcionario', None)
     es_admin_o_verif = request.user.is_superuser or (func_actual and (func_actual.es_admin or func_actual.es_verificador))
 
@@ -2461,29 +2684,66 @@ def exportar_reporte_csv(request):
     trimestre_str = f"{trimestre_activo.nombre} ({trimestre_activo.anio})" if trimestre_activo else '2026'
     fecha_gen = timezone.localtime(timezone.now()).strftime('%d/%m/%Y %H:%M:%S')
 
+    # Registrar auditoría de exportación de datos (Ley N° 21.719 / Ley N° 21.663)
+    registrar_evento_auditoria(
+        request,
+        modulo='Reportes y Bitácora',
+        accion=f'Exportación CSV ({tipo})',
+        detalle=f"Descarga de reporte '{tipo}' (alcance: {delegacion_nombre}).",
+        usuario=func_actual,
+        nivel='INFO',
+    )
+
+    nombre_seguro = tipo if tipo in ('actividades', 'bitacora', 'sociales', 'incidentes_anci') else 'actividades'
     response = HttpResponse(content_type='text/csv; charset=utf-8-sig')
-    response['Content-Disposition'] = f'attachment; filename="reporte_{tipo}_sgr.csv"'
+    response['Content-Disposition'] = f'attachment; filename="reporte_{nombre_seguro}_sgr.csv"'
     writer = csv.writer(response, delimiter=';')
 
-    writer.writerow(['SISTEMA DE GESTION DE RESULTADOS (SGR) - ILUSTRE MUNICIPALIDAD DE LA SERENA'])
-    writer.writerow(['Fecha y Hora de Generacion:', fecha_gen, 'Delegacion:', delegacion_nombre, 'Trimestre:', trimestre_str])
+    writer.writerow(sanear_fila_csv(['SISTEMA DE GESTION DE RESULTADOS (SGR) - ILUSTRE MUNICIPALIDAD DE LA SERENA']))
+    writer.writerow(sanear_fila_csv(['Fecha y Hora de Generacion:', fecha_gen, 'Delegacion:', delegacion_nombre, 'Trimestre:', trimestre_str]))
     writer.writerow([])
 
-    if tipo == 'bitacora':
-        writer.writerow(['Fecha y Hora', 'Usuario', 'Modulo', 'Accion', 'Detalle'])
+    if nombre_seguro == 'incidentes_anci':
+        writer.writerow(sanear_fila_csv(['INFORME TECNICO DE EVENTOS Y ALERTAS DE CIBERSEGURIDAD (LEY N 21.663 - ANCI / CSIRT)']))
+        writer.writerow(sanear_fila_csv(['Fecha y Hora', 'Nivel', 'IP Origen', 'Usuario', 'Modulo', 'Accion', 'Detalle', 'User-Agent']))
+        qs = BitacoraAuditoria.objects.filter(nivel__in=['ADVERTENCIA', 'ALERTA', 'CRITICO']).select_related('usuario').order_by('-fecha_hora')
+        if not es_admin_o_verif and func_actual:
+            qs = qs.filter(Q(usuario__delegacion=func_actual.delegacion) | Q(usuario__isnull=True))
+        for b in qs:
+            autor = b.usuario.nombre_completo if b.usuario else 'Sistema / Anonimo'
+            writer.writerow(sanear_fila_csv([
+                timezone.localtime(b.fecha_hora).strftime('%d/%m/%Y %H:%M:%S'),
+                b.nivel,
+                b.ip_origen or '-',
+                autor,
+                b.modulo,
+                b.accion,
+                b.detalle,
+                b.user_agent or '-',
+            ]))
+    elif nombre_seguro == 'bitacora':
+        writer.writerow(sanear_fila_csv(['Fecha y Hora', 'Nivel', 'IP Origen', 'Usuario', 'Modulo', 'Accion', 'Detalle']))
         qs = BitacoraAuditoria.objects.select_related('usuario').order_by('-fecha_hora')
         if not es_admin_o_verif and func_actual:
             qs = qs.filter(usuario__delegacion=func_actual.delegacion)
         for b in qs:
             autor = b.usuario.nombre_completo if b.usuario else 'Sistema'
-            writer.writerow([b.fecha_hora.strftime('%d/%m/%Y %H:%M'), autor, b.modulo, b.accion, b.detalle])
-    elif tipo == 'sociales':
-        writer.writerow(['Codigo', 'Fecha Ingreso', 'Vecino', 'RUT', 'Territorio', 'Requerimiento', 'Visita', 'Informe', 'Beneficio', 'Demora (Dias)', 'Estado'])
+            writer.writerow(sanear_fila_csv([
+                timezone.localtime(b.fecha_hora).strftime('%d/%m/%Y %H:%M:%S'),
+                b.nivel,
+                b.ip_origen or '-',
+                autor,
+                b.modulo,
+                b.accion,
+                b.detalle,
+            ]))
+    elif nombre_seguro == 'sociales':
+        writer.writerow(sanear_fila_csv(['Codigo', 'Fecha Ingreso', 'Vecino', 'RUT', 'Territorio', 'Requerimiento', 'Visita', 'Informe', 'Beneficio', 'Demora (Dias)', 'Estado']))
         qs = GestionSocial.objects.select_related('vecino', 'territorio').order_by('-id')
         if not es_admin_o_verif and func_actual:
             qs = qs.filter(territorio__delegacion=func_actual.delegacion)
         for gs in qs:
-            writer.writerow([
+            writer.writerow(sanear_fila_csv([
                 gs.codigo,
                 gs.fecha_ingreso.strftime('%d/%m/%Y'),
                 gs.vecino.nombre_completo,
@@ -2495,14 +2755,14 @@ def exportar_reporte_csv(request):
                 gs.fecha_beneficio.strftime('%d/%m/%Y') if gs.fecha_beneficio else '-',
                 gs.dias_demora,
                 gs.get_estado_display(),
-            ])
+            ]))
     else:
-        writer.writerow(['Codigo', 'Fecha', 'Tipo', 'Solicitante', 'RUT', 'Territorio', 'Responsable', 'Etapa Seguimiento', 'Estado Tubo', 'Verificacion'])
+        writer.writerow(sanear_fila_csv(['Codigo', 'Fecha', 'Tipo', 'Solicitante', 'RUT', 'Territorio', 'Responsable', 'Etapa Seguimiento', 'Estado Tubo', 'Verificacion']))
         qs = Actividad.objects.select_related('territorio', 'responsable_tubo').order_by('-id')
         if not es_admin_o_verif and func_actual:
             qs = qs.filter(territorio__delegacion=func_actual.delegacion)
         for a in qs:
-            writer.writerow([
+            writer.writerow(sanear_fila_csv([
                 a.codigo,
                 a.fecha_actividad.strftime('%d/%m/%Y'),
                 a.tipo_actividad,
@@ -2513,7 +2773,7 @@ def exportar_reporte_csv(request):
                 a.get_etapa_seguimiento_display(),
                 a.get_estado_tubo_display(),
                 a.get_estado_verificacion_display(),
-            ])
+            ]))
 
     return response
 
@@ -2584,3 +2844,305 @@ def api_tutorial_reiniciar_view(request):
     request.session.modified = True
 
     return JsonResponse({'ok': True, 'vistos': {}})
+
+
+# ==============================================================================
+# DESCARGA PROTEGIDA DE ARCHIVOS PRIVADOS Y VERIFICACIÓN SHA-256 (LEY 21.719 / 21.180)
+# ==============================================================================
+def _puede_ver_evidencia(user, ev):
+    if user.is_superuser:
+        return True
+    func = getattr(user, 'funcionario', None)
+    if not func:
+        return False
+    if func.es_admin or func.es_verificador:
+        return True
+    act = ev.actividad
+    if func.es_delegado:
+        delg_id = func.delegacion_id
+        return (
+            act.territorio.delegacion_id == delg_id
+            or act.funcionario_autor.delegacion_id == delg_id
+            or act.responsable_tubo.delegacion_id == delg_id
+        )
+    return act.funcionario_autor_id == func.id or act.responsable_tubo_id == func.id
+
+
+def _puede_ver_carta(user, carta):
+    if user.is_superuser:
+        return True
+    func = getattr(user, 'funcionario', None)
+    if not func:
+        return False
+    if func.es_admin or func.es_verificador:
+        return True
+    return carta.delegacion_id == func.delegacion_id or carta.responsable_seguimiento_id == func.id
+
+
+@login_required(login_url='login')
+def descargar_evidencia_segura(request, pk):
+    ev = get_object_or_404(
+        Evidencia.objects.select_related('actividad__territorio', 'actividad__funcionario_autor', 'actividad__responsable_tubo'),
+        pk=pk
+    )
+    if not _puede_ver_evidencia(request.user, ev):
+        registrar_evento_auditoria(
+            request,
+            modulo='Seguridad / Archivos',
+            accion='Acceso Denegado a Evidencia (IDOR)',
+            detalle=f"Usuario {request.user.username} intentó acceder sin permiso a evidencia {ev.codigo}.",
+            nivel='ALERTA',
+        )
+        messages.error(request, "Acceso denegado: no cuenta con permisos para descargar esta evidencia.")
+        return redirect('dashboard_inicio')
+
+    if not ev.archivo or not os.path.isfile(ev.archivo.path):
+        raise Http404("El archivo físico de la evidencia no se encuentra disponible.")
+
+    registrar_evento_auditoria(
+        request,
+        modulo='Evidencias',
+        accion='Consulta de Archivo Privado',
+        detalle=f"Acceso autorizado a evidencia {ev.codigo} (Actividad {ev.actividad.codigo}).",
+        nivel='INFO',
+    )
+
+    content_type, _ = mimetypes.guess_type(ev.archivo.path)
+    descargar = request.GET.get('download') == '1'
+    nombre_archivo = os.path.basename(ev.archivo.name)
+    resp = FileResponse(open(ev.archivo.path, 'rb'), content_type=content_type or 'application/octet-stream')
+    disposicion = 'attachment' if descargar else 'inline'
+    resp['Content-Disposition'] = f'{disposicion}; filename="{nombre_archivo}"'
+    resp['X-Content-Type-Options'] = 'nosniff'
+    resp['Cache-Control'] = 'private, no-store'
+    return resp
+
+
+@login_required(login_url='login')
+def descargar_carta_pdf_segura(request, pk):
+    carta = get_object_or_404(TuboCarta.objects.select_related('delegacion', 'responsable_seguimiento'), pk=pk)
+    if not _puede_ver_carta(request.user, carta):
+        registrar_evento_auditoria(
+            request,
+            modulo='Seguridad / Archivos',
+            accion='Acceso Denegado a Carta PDF (IDOR)',
+            detalle=f"Usuario {request.user.username} intentó acceder sin permiso a carta {carta.codigo}.",
+            nivel='ALERTA',
+        )
+        messages.error(request, "Acceso denegado: no cuenta con permisos para consultar este documento.")
+        return redirect('dashboard_inicio')
+
+    if not carta.archivo_pdf or not os.path.isfile(carta.archivo_pdf.path):
+        raise Http404("El documento PDF de esta carta no se encuentra disponible.")
+
+    registrar_evento_auditoria(
+        request,
+        modulo='Tubo de Cartas',
+        accion='Consulta de PDF Privado',
+        detalle=f"Acceso autorizado al PDF de la carta {carta.codigo} (Oficio {carta.numero_carta}).",
+        nivel='INFO',
+    )
+
+    descargar = request.GET.get('download') == '1'
+    nombre_archivo = f"{carta.codigo}_{carta.numero_carta}.pdf".replace(' ', '_').replace('/', '-')
+    resp = FileResponse(open(carta.archivo_pdf.path, 'rb'), content_type='application/pdf')
+    disposicion = 'attachment' if descargar else 'inline'
+    resp['Content-Disposition'] = f'{disposicion}; filename="{nombre_archivo}"'
+    resp['X-Content-Type-Options'] = 'nosniff'
+    resp['Cache-Control'] = 'private, no-store'
+    return resp
+
+
+@login_required(login_url='login')
+def verificar_integridad_documento_view(request, tipo, pk):
+    """
+    Recalcula en vivo el hash criptográfico SHA-256 de una Evidencia o Carta PDF
+    y lo contrasta con el sello almacenado en MariaDB (Ley N° 21.180 / DS N° 7/2023).
+    """
+    if tipo == 'evidencia':
+        obj = get_object_or_404(
+            Evidencia.objects.select_related('actividad__territorio', 'actividad__funcionario_autor', 'actividad__responsable_tubo'),
+            pk=pk
+        )
+        if not _puede_ver_evidencia(request.user, obj):
+            return JsonResponse({'ok': False, 'error': 'Sin permisos para verificar esta evidencia.'}, status=403)
+        res = verificar_integridad_campo_archivo(obj.archivo, obj.hash_sha256)
+        # Si es un archivo histórico previo a esta actualización y existe en disco, sellarlo ahora
+        if res['estado'] == 'SIN_HASH' and res['hash_actual']:
+            Evidencia.objects.filter(pk=obj.pk).update(hash_sha256=res['hash_actual'])
+            res['estado'] = 'SELLADO_AHORA'
+            res['hash_guardado'] = res['hash_actual']
+        etiqueta = f"Evidencia {obj.codigo}"
+    elif tipo == 'carta':
+        obj = get_object_or_404(TuboCarta.objects.select_related('delegacion', 'responsable_seguimiento'), pk=pk)
+        if not _puede_ver_carta(request.user, obj):
+            return JsonResponse({'ok': False, 'error': 'Sin permisos para verificar esta carta.'}, status=403)
+        res = verificar_integridad_campo_archivo(obj.archivo_pdf, obj.hash_sha256)
+        if res['estado'] == 'SIN_HASH' and res['hash_actual']:
+            TuboCarta.objects.filter(pk=obj.pk).update(hash_sha256=res['hash_actual'])
+            res['estado'] = 'SELLADO_AHORA'
+            res['hash_guardado'] = res['hash_actual']
+        etiqueta = f"Carta {obj.codigo}"
+    else:
+        return JsonResponse({'ok': False, 'error': 'Tipo de documento no válido.'}, status=400)
+
+    nivel = 'CRITICO' if res['estado'] == 'ALTERADO' else ('ALERTA' if res['estado'] == 'ARCHIVO_FALTANTE' else 'INFO')
+    registrar_evento_auditoria(
+        request,
+        modulo='Integridad Documental',
+        accion=f"Verificación SHA-256 ({res['estado']})",
+        detalle=f"{etiqueta} verificada. Resultado: {res['estado']}. Hash actual: {res['hash_actual'][:16] or 'N/A'}...",
+        nivel=nivel,
+    )
+
+    return JsonResponse({
+        'ok': True,
+        'codigo': obj.codigo,
+        'estado': res['estado'],
+        'coincide': res['coincide'],
+        'hash_guardado': res['hash_guardado'],
+        'hash_actual': res['hash_actual'],
+    })
+
+
+# ==============================================================================
+# DERECHOS ARCOPB DE PROTECCIÓN DE DATOS PERSONALES (LEY N° 19.628 / N° 21.719)
+# ==============================================================================
+@roles_requeridos('ADMIN', 'DELEGADO', 'FUNCIONARIO')
+def vecino_exportar_datos_view(request, pk):
+    """Derecho de Acceso y Portabilidad (ARCOPB): exporta todos los datos del titular en JSON estructurado."""
+    vecino = get_object_or_404(Vecino.objects.select_related('territorio__delegacion'), pk=pk)
+    func_actual = getattr(request.user, 'funcionario', None)
+
+    actividades = list(
+        Actividad.objects.filter(vecino_solicitante=vecino).values(
+            'codigo', 'fecha_actividad', 'tipo_actividad', 'descripcion',
+            'etapa_seguimiento', 'estado_tubo', 'estado_verificacion'
+        )
+    )
+    gestiones = list(
+        GestionSocial.objects.filter(vecino=vecino).values(
+            'codigo', 'fecha_ingreso', 'requerimiento', 'estado',
+            'fecha_visita', 'fecha_informe', 'fecha_beneficio'
+        )
+    )
+
+    paquete = {
+        'institucion': 'Ilustre Municipalidad de La Serena - SGR',
+        'marco_legal': 'Ley N° 19.628 y Ley N° 21.719 (Derecho de Acceso y Portabilidad ARCOPB)',
+        'fecha_exportacion': timezone.localtime(timezone.now()).isoformat(),
+        'titular': {
+            'rut': vecino.rut,
+            'nombres': vecino.nombres,
+            'apellidos': vecino.apellidos,
+            'telefono': vecino.telefono,
+            'correo': vecino.correo,
+            'direccion': vecino.direccion,
+            'territorio': vecino.territorio.nombre,
+            'delegacion': vecino.territorio.delegacion.nombre,
+            'activo': vecino.activo,
+            'consentimiento_datos': vecino.consentimiento_datos,
+            'fecha_consentimiento': vecino.fecha_consentimiento.isoformat() if vecino.fecha_consentimiento else None,
+            'bloqueo_datos': vecino.bloqueo_datos,
+            'anonimizado': vecino.anonimizado,
+        },
+        'actividades_asociadas': actividades,
+        'gestiones_sociales_asociadas': gestiones,
+    }
+
+    registrar_evento_auditoria(
+        request,
+        modulo='Protección de Datos (ARCOPB)',
+        accion='Exportación de Datos Titular (Portabilidad)',
+        detalle=f"Se exportó ficha completa en JSON del vecino {vecino.rut} ({vecino.nombre_completo}).",
+        usuario=func_actual,
+        nivel='INFO',
+    )
+
+    resp = HttpResponse(
+        json.dumps(paquete, ensure_ascii=False, indent=2, default=str),
+        content_type='application/json; charset=utf-8'
+    )
+    resp['Content-Disposition'] = f'attachment; filename="datos_personales_vecino_{vecino.id}.json"'
+    return resp
+
+
+@roles_requeridos('ADMIN', 'DELEGADO')
+def vecino_toggle_bloqueo_view(request, pk):
+    """Derecho de Bloqueo Temporal (ARCOPB): congela el uso activo de datos del vecino sin destruir el registro."""
+    if request.method != 'POST':
+        return redirect('vecinos_list')
+
+    vecino = get_object_or_404(Vecino, pk=pk)
+    if vecino.anonimizado:
+        messages.warning(request, "Este registro ya se encuentra anonimizado definitivamente.")
+        return redirect('vecinos_list')
+
+    vecino.bloqueo_datos = not vecino.bloqueo_datos
+    vecino.save(update_fields=['bloqueo_datos'])
+
+    estado_txt = 'BLOQUEADO temporalmente' if vecino.bloqueo_datos else 'DESBLOQUEADO'
+    registrar_evento_auditoria(
+        request,
+        modulo='Protección de Datos (ARCOPB)',
+        accion='Derecho de Bloqueo de Datos',
+        detalle=f"Vecino {vecino.rut} marcado como {estado_txt}.",
+        nivel='ADVERTENCIA' if vecino.bloqueo_datos else 'INFO',
+    )
+    messages.success(request, f"El vecino {vecino.nombre_completo} quedó {estado_txt} (Ley N° 21.719).")
+    return redirect('vecinos_list')
+
+
+@roles_requeridos('ADMIN')
+def vecino_anonimizar_view(request, pk):
+    """
+    Derecho de Supresión / Cancelación compatible con trazabilidad pública:
+    anonimiza los datos identificables del vecino sin eliminar las métricas históricas de metas.
+    """
+    if request.method != 'POST':
+        return redirect('vecinos_list')
+
+    vecino = get_object_or_404(Vecino, pk=pk)
+    if vecino.anonimizado:
+        messages.info(request, "Este vecino ya fue anonimizado anteriormente.")
+        return redirect('vecinos_list')
+
+    rut_anterior = vecino.rut
+    tag = f"ANON-{vecino.id:05d}"
+
+    vecino.rut = tag
+    vecino.nombres = "Vecino"
+    vecino.apellidos = f"Anonimizado #{vecino.id}"
+    vecino.telefono = "000000000"
+    vecino.correo = None
+    vecino.direccion = "Dato suprimido por solicitud ARCOPB"
+    vecino.activo = False
+    vecino.bloqueo_datos = True
+    vecino.anonimizado = True
+    vecino.fecha_anonimizacion = timezone.now()
+    vecino.save()
+
+    # Anonimizar también snapshots de texto libre en actividades ligadas al vecino sin tocar sus métricas
+    Actividad.objects.filter(vecino_solicitante=vecino).update(
+        solicitante_nombre=f"Vecino Anonimizado #{vecino.id}",
+        solicitante_rut=tag,
+        solicitante_telefono="000000000",
+    )
+
+    registrar_evento_auditoria(
+        request,
+        modulo='Protección de Datos (ARCOPB)',
+        accion='Anonimización Definitiva de Titular',
+        detalle=f"Se ejecutó derecho de supresión/anonimización sobre registro #{vecino.id} (RUT previo: {rut_anterior} -> {tag}). Se conservan estadísticas agregadas sin datos personales.",
+        nivel='ALERTA',
+    )
+    messages.success(
+        request,
+        f"Datos personales del titular suprimidos y anonimizados correctamente como {tag}, preservando las estadísticas de gestión."
+    )
+    return redirect('vecinos_list')
+
+
+def politica_privacidad_view(request):
+    """Pantalla institucional con la Política de Privacidad, Confidencialidad y Marco Legal del SGR."""
+    return render(request, 'politica_privacidad.html')

@@ -54,8 +54,8 @@
 </style>
 
 <!-- Cabecera -->
-<div class="muni-card mb-4 animate-fade-up" data-tour="segdet-cabecera">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 mb-3 border-bottom">
+<div class="muni-card mb-4 animate-fade-up">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 mb-3 border-bottom" data-tour="segdet-cabecera">
         <div>
             <span class="badge bg-dark mb-1">{{ actividad.codigo }}</span>
             {% if actividad.tipo_solicitante == 'JUNTA' or actividad.junta_solicitante %}
@@ -105,8 +105,8 @@
             </div>
         </div>
 
-        <div class="col-md-5" data-tour="segdet-aporte-meta">
-            <div class="p-3 rounded-3 border h-100" style="background: #fff5f6; border-color: rgba(158, 27, 42, 0.25) !important;">
+        <div class="col-md-5">
+            <div class="p-3 rounded-3 border h-100" data-tour="segdet-aporte-meta" style="background: #fff5f6; border-color: rgba(158, 27, 42, 0.25) !important;">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <small class="fw-bold" style="color: var(--muni-granate);">Aporte a Meta: {{ actividad.meta_asignada.meta.codigo }}</small>
                     <span class="badge bg-danger">Cada tarea = {{ actividad.aporte_meta_porcentaje }}%</span>
@@ -194,8 +194,8 @@
 
 <div class="row g-4">
     <!-- Panel de Acción según la Etapa Actual -->
-    <div class="col-lg-6" data-tour="segdet-accion-etapa">
-        <div class="muni-card h-100">
+    <div class="col-lg-6">
+        <div class="muni-card h-100" data-tour="segdet-accion-etapa">
             <h6 class="fw-bold mb-3" style="color: var(--muni-granate);">
                 <i class="bi bi-play-circle-fill me-2"></i>Siguiente Paso del Seguimiento
             </h6>
@@ -324,8 +324,8 @@
     </div>
 
     <!-- Comparativa de Evidencias Antes y Después -->
-    <div class="col-lg-6" data-tour="segdet-evidencias-comparativa">
-        <div class="muni-card h-100">
+    <div class="col-lg-6">
+        <div class="muni-card h-100" data-tour="segdet-evidencias-comparativa">
             <h6 class="fw-bold mb-3" style="color: var(--muni-granate);">
                 <i class="bi bi-images me-2"></i>Evidencias del Caso (Antes vs. Después)
             </h6>
@@ -338,9 +338,15 @@
                         </div>
                         {% for ev in evidencias_problema %}
                             <div class="mb-2 p-2 bg-white rounded border">
-                                <a href="{{ ev.archivo.url }}" target="_blank" class="fw-semibold small text-decoration-none d-block" style="color: var(--muni-crimson);">
-                                    <i class="bi bi-file-earmark-arrow-down-fill me-1"></i>{{ ev.codigo }}
-                                </a>
+                                <div class="d-flex justify-content-between align-items-center gap-1">
+                                    <a href="{% url 'descargar_evidencia_segura' ev.id %}" target="_blank" class="fw-semibold small text-decoration-none" style="color: var(--muni-crimson);">
+                                        <i class="bi bi-file-earmark-arrow-down-fill me-1"></i>{{ ev.codigo }}
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" style="font-size: 0.68rem;" title="Verificar integridad SHA-256"
+                                            onclick="verificarIntegridadSGR('{% url 'verificar_integridad_documento' 'evidencia' ev.id %}')">
+                                        <i class="bi bi-fingerprint"></i> SHA-256
+                                    </button>
+                                </div>
                                 <small class="text-muted d-block" style="font-size: 0.72rem;">{{ ev.fecha_carga|date:"d/m/Y H:i" }}</small>
                                 {% if ev.observacion %}<small class="text-dark d-block" style="font-size: 0.74rem;">{{ ev.observacion }}</small>{% endif %}
                             </div>
@@ -357,9 +363,15 @@
                         </div>
                         {% for ev in evidencias_terminadas %}
                             <div class="mb-2 p-2 bg-white rounded border">
-                                <a href="{{ ev.archivo.url }}" target="_blank" class="fw-semibold small text-decoration-none d-block text-success">
-                                    <i class="bi bi-file-earmark-check-fill me-1"></i>{{ ev.codigo }}
-                                </a>
+                                <div class="d-flex justify-content-between align-items-center gap-1">
+                                    <a href="{% url 'descargar_evidencia_segura' ev.id %}" target="_blank" class="fw-semibold small text-decoration-none text-success">
+                                        <i class="bi bi-file-earmark-check-fill me-1"></i>{{ ev.codigo }}
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-success py-0 px-1" style="font-size: 0.68rem;" title="Verificar integridad SHA-256"
+                                            onclick="verificarIntegridadSGR('{% url 'verificar_integridad_documento' 'evidencia' ev.id %}')">
+                                        <i class="bi bi-fingerprint"></i> SHA-256
+                                    </button>
+                                </div>
                                 <small class="text-muted d-block" style="font-size: 0.72rem;">{{ ev.fecha_carga|date:"d/m/Y H:i" }}</small>
                                 {% if ev.observacion %}<small class="text-dark d-block" style="font-size: 0.74rem;">{{ ev.observacion }}</small>{% endif %}
                             </div>

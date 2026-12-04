@@ -1,45 +1,260 @@
 {% extends 'base.html' %}
 
 {% block content %}
+<style>
+    .carta-tipo-card {
+        border: 2px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 0.85rem 1rem;
+        cursor: pointer;
+        transition: all 0.18s ease;
+        background: #ffffff;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    .carta-tipo-card:hover {
+        border-color: rgba(165, 28, 48, 0.45);
+        background: #fff9fa;
+    }
+    .carta-tipo-card.activa {
+        border-color: var(--muni-crimson);
+        background: #fff5f6;
+        box-shadow: 0 4px 14px rgba(165, 28, 48, 0.12);
+    }
+    .carta-tipo-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: rgba(165, 28, 48, 0.1);
+        color: var(--muni-crimson);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.25rem;
+        flex-shrink: 0;
+    }
+    .carta-tipo-card.activa .carta-tipo-icon {
+        background: var(--muni-crimson);
+        color: #ffffff;
+    }
+    .carta-pdf-dropzone {
+        border: 2px dashed rgba(165, 28, 48, 0.35);
+        border-radius: 12px;
+        background: #fffafa;
+        padding: 1.2rem;
+    }
+    .carta-lector-header {
+        background: linear-gradient(135deg, var(--muni-granate-dark) 0%, var(--muni-granate) 55%, var(--muni-crimson) 100%);
+        color: #ffffff;
+        border-bottom: 3px solid var(--muni-gold);
+    }
+    .carta-hoja-papel {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 1.85rem 2rem;
+        box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+        white-space: pre-wrap;
+        word-break: break-word;
+        line-height: 1.78;
+        font-size: 0.96rem;
+        color: #1e293b;
+        min-height: 220px;
+    }
+    .carta-meta-grid {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 0.9rem 1.1rem;
+    }
+    .carta-pdf-iframe {
+        width: 100%;
+        height: 62vh;
+        min-height: 440px;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        background: #f1f5f9;
+    }
+</style>
+
 <div class="muni-card mb-4 animate-fade-up">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-2">
         <div>
-            <h4 class="fw-bold mb-0" style="color: var(--muni-granate);"><i class="bi bi-envelope-paper-fill me-2"></i>Tubo de Cartas y Oficios</h4>
-            <small class="text-muted">Control documental de cartas ingresadas, derivaciones y pronunciamientos</small>
+            <h4 class="fw-bold mb-0" style="color: var(--muni-granate);">
+                <i class="bi bi-envelope-paper-fill me-2"></i>Tubo de Cartas y Oficios
+            </h4>
+            <small class="text-muted">Control documental institucional de cartas escritas o en formato PDF, derivaciones y pronunciamientos</small>
         </div>
         <button class="btn-muni" data-tour="cartas-btn-nueva" data-bs-toggle="collapse" data-bs-target="#collapseNuevaCarta">
             <i class="bi bi-plus-circle-fill"></i> Registrar Nueva Carta
         </button>
     </div>
 
-    <div class="collapse mt-3 pt-3 border-top" id="collapseNuevaCarta">
-        <form method="post" class="row g-3" data-tour="cartas-formulario">
+    <div class="collapse {% if form.errors %}show{% endif %} mt-3 pt-3 border-top" id="collapseNuevaCarta">
+        {% if form.errors %}
+            <div class="alert alert-danger py-2 small">
+                <strong><i class="bi bi-exclamation-triangle-fill me-1"></i>Revise los siguientes campos:</strong>
+                <ul class="mb-0 mt-1">
+                    {% for field in form %}
+                        {% for error in field.errors %}
+                            <li><strong>{{ field.label }}:</strong> {{ error }}</li>
+                        {% endfor %}
+                    {% endfor %}
+                    {% for error in form.non_field_errors %}
+                        <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+
+        <form method="post" enctype="multipart/form-data" class="row g-3" id="formNuevaCarta">
             {% csrf_token %}
-            <div class="col-md-3"><label class="small fw-bold">N° Carta / Oficio</label>{{ form.numero_carta }}</div>
-            <div class="col-md-3"><label class="small fw-bold">Fecha Ingreso</label>{{ form.fecha_ingreso }}</div>
-            <div class="col-md-3"><label class="small fw-bold">Delegación</label>{{ form.delegacion }}</div>
-            <div class="col-md-3"><label class="small fw-bold">Teléfono Contacto</label>{{ form.telefono }}</div>
-            <div class="col-md-4"><label class="small fw-bold">Remitente</label>{{ form.remitente }}</div>
-            <div class="col-md-4"><label class="small fw-bold">Destinatario</label>{{ form.destinatario }}</div>
-            <div class="col-md-4"><label class="small fw-bold">Responsable Seguimiento</label>{{ form.responsable_seguimiento }}</div>
-            <div class="col-md-4"><label class="small fw-bold">Área Derivada</label>{{ form.area_derivada }}</div>
-            <div class="col-md-4"><label class="small fw-bold">Fecha Respuesta Comprometida</label>{{ form.fecha_respuesta_compromiso }}</div>
-            <div class="col-md-12"><label class="small fw-bold">Materia de la Carta</label>{{ form.materia }}</div>
+            <div class="col-12">
+                <div class="sgr-tour-wrap" data-tour="cartas-formulario">
+                    <div class="row g-3">
+            <div class="col-md-3">
+                <label class="small fw-bold">N° Carta / Oficio <span class="text-danger">*</span></label>
+                {{ form.numero_carta }}
+            </div>
+            <div class="col-md-3">
+                <label class="small fw-bold">Fecha Ingreso <span class="text-danger">*</span></label>
+                {{ form.fecha_ingreso }}
+            </div>
+            <div class="col-md-3">
+                <label class="small fw-bold">Delegación <span class="text-danger">*</span></label>
+                {{ form.delegacion }}
+            </div>
+            <div class="col-md-3">
+                <label class="small fw-bold">Teléfono Contacto</label>
+                {{ form.telefono }}
+            </div>
+
+            <div class="col-md-4">
+                <label class="small fw-bold">Remitente <span class="text-danger">*</span></label>
+                {{ form.remitente }}
+            </div>
+            <div class="col-md-4">
+                <label class="small fw-bold">Destinatario <span class="text-danger">*</span></label>
+                {{ form.destinatario }}
+            </div>
+            <div class="col-md-4">
+                <label class="small fw-bold">Responsable Seguimiento <span class="text-danger">*</span></label>
+                {{ form.responsable_seguimiento }}
+            </div>
+
+            <div class="col-md-4">
+                <label class="small fw-bold">Área Derivada</label>
+                {{ form.area_derivada }}
+            </div>
+            <div class="col-md-4">
+                <label class="small fw-bold">Fecha Respuesta Comprometida</label>
+                {{ form.fecha_respuesta_compromiso }}
+            </div>
+            <div class="col-md-4">
+                <label class="small fw-bold" style="color: var(--muni-granate);">Asunto / Motivo de la Carta</label>
+                {{ form.asunto }}
+                <small class="text-muted" style="font-size: 0.7rem;">Resumen breve visible en el listado (ej: Solicitud de luminarias).</small>
+            </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- Selector de Formato de la Carta: Escrita vs PDF -->
+            <div class="col-12">
+                <div class="sgr-tour-wrap" data-tour="cartas-tipo-doc">
+                <label class="small fw-bold d-block mb-2" style="color: var(--muni-granate);">
+                    <i class="bi bi-file-earmark-check-fill me-1"></i>Formato del Documento de la Carta <span class="text-danger">*</span>
+                </label>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="carta-tipo-card" id="cardTipoEscrita" for="radioTipoEscrita">
+                            <input type="radio" name="tipo_documento" id="radioTipoEscrita" value="ESCRITA" class="form-check-input mt-0"
+                                   {% if form.tipo_documento.value != 'PDF' %}checked{% endif %}>
+                            <span class="carta-tipo-icon"><i class="bi bi-file-earmark-text-fill"></i></span>
+                            <div>
+                                <div class="fw-bold small text-dark">Carta Escrita (Redactar contenido)</div>
+                                <small class="text-muted d-block" style="font-size: 0.74rem;">Escriba o pegue el texto completo de la carta para leerla en formato documento.</small>
+                            </div>
+                        </label>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="carta-tipo-card" id="cardTipoPdf" for="radioTipoPdf">
+                            <input type="radio" name="tipo_documento" id="radioTipoPdf" value="PDF" class="form-check-input mt-0"
+                                   {% if form.tipo_documento.value == 'PDF' %}checked{% endif %}>
+                            <span class="carta-tipo-icon"><i class="bi bi-file-earmark-pdf-fill"></i></span>
+                            <div>
+                                <div class="fw-bold small text-dark">Documento PDF Adjunto (Solo .pdf)</div>
+                                <small class="text-muted d-block" style="font-size: 0.74rem;">Suba la carta escaneada o digital en formato PDF para visualizarla integrada.</small>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+                </div>
+            </div>
+
+            <!-- Bloque Carta Escrita -->
+            <div class="col-12" id="bloqueCartaEscrita">
+                <label class="small fw-bold mb-1" style="color: var(--muni-granate);">
+                    <i class="bi bi-text-paragraph me-1"></i>Cuerpo / Contenido de la Carta <span class="text-danger">*</span>
+                </label>
+                {{ form.materia }}
+                <small class="text-muted" style="font-size: 0.72rem;">Puede usar párrafos y saltos de línea; se mostrarán respetando el formato en el lector profesional.</small>
+            </div>
+
+            <!-- Bloque Documento PDF -->
+            <div class="col-12 d-none" id="bloqueCartaPdf">
+                <div class="carta-pdf-dropzone">
+                    <label class="small fw-bold d-block mb-2" style="color: var(--muni-granate);">
+                        <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i>Subir Carta en Formato PDF <span class="text-danger">*</span>
+                    </label>
+                    {{ form.archivo_pdf }}
+                    <div class="d-flex flex-wrap justify-content-between align-items-center mt-2 gap-2">
+                        <small class="text-muted" style="font-size: 0.74rem;">
+                            <i class="bi bi-shield-check me-1 text-success"></i>Se acepta exclusivamente formato <strong>.PDF</strong> (tamaño máximo: 15 MB).
+                        </small>
+                        <span id="badgeArchivoPdfInfo" class="badge bg-light text-dark border d-none"></span>
+                    </div>
+                    <div id="alertaPdfInvalido" class="alert alert-danger py-1 px-2 small mt-2 mb-0 d-none"></div>
+                </div>
+            </div>
+
             <div class="col-12 text-end">
-                <button type="submit" class="btn-muni">Guardar Carta en el Tubo</button>
+                <button type="submit" class="btn-muni">
+                    <i class="bi bi-send-check-fill me-1"></i>Guardar Carta en el Tubo
+                </button>
             </div>
         </form>
     </div>
 </div>
 
+<!-- Listado Ejecutivo de Cartas -->
 <div class="muni-card animate-fade-up delay-1" data-tour="cartas-tabla">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
+        <h6 class="fw-bold mb-0" style="color: var(--muni-granate);">
+            <i class="bi bi-folder2-open me-2"></i>Registro Documental de Cartas y Oficios
+        </h6>
+        <form method="get" class="d-flex align-items-center gap-2">
+            <select name="estado" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                <option value="">Todos los estados</option>
+                {% for cod, nombre in estados_carta %}
+                    <option value="{{ cod }}" {% if estado_filtro == cod %}selected{% endif %}>{{ nombre }}</option>
+                {% endfor %}
+            </select>
+            {% if estado_filtro %}
+                <a href="{% url 'tubo_cartas' %}" class="btn btn-sm btn-outline-secondary">Limpiar</a>
+            {% endif %}
+        </form>
+    </div>
+
     <div class="table-responsive">
         <table class="table-muni">
             <thead>
                 <tr>
-                    <th>Código / N° Carta</th>
+                    <th>Código / Oficio</th>
                     <th>Remitente / Destinatario</th>
-                    <th>Materia</th>
+                    <th style="min-width: 260px;">Asunto y Documento</th>
                     <th>Responsable / Derivación</th>
                     <th>Estado</th>
                     <th>Transición de Estado y Pronunciamiento</th>
@@ -48,30 +263,102 @@
             <tbody>
                 {% for carta in cartas %}
                     <tr>
-                        <td>
-                            <div class="fw-bold">{{ carta.codigo }}</div>
-                            <small class="text-muted">Oficio: {{ carta.numero_carta }}</small>
+                        <td class="text-nowrap">
+                            <div class="fw-bold" style="color: var(--muni-granate);">{{ carta.codigo }}</div>
+                            <small class="text-muted d-block">Oficio: {{ carta.numero_carta }}</small>
+                            <small class="text-secondary" style="font-size: 0.72rem;"><i class="bi bi-calendar3 me-1"></i>{{ carta.fecha_ingreso|date:"d/m/Y" }}</small>
                         </td>
                         <td>
                             <div class="fw-semibold">{{ carta.remitente }}</div>
-                            <small class="text-muted">Para: {{ carta.destinatario }}</small>
+                            <small class="text-muted d-block">Para: {{ carta.destinatario }}</small>
+                            {% if carta.telefono %}
+                                <small class="text-secondary" style="font-size: 0.72rem;"><i class="bi bi-telephone me-1"></i>{{ carta.telefono }}</small>
+                            {% endif %}
                         </td>
-                        <td>{{ carta.materia }}</td>
                         <td>
-                            <div class="fw-semibold">{{ carta.responsable_seguimiento.nombre_completo }}</div>
-                            <small class="text-muted">{{ carta.area_derivada }}</small>
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                {% if carta.tipo_documento == 'PDF' and carta.archivo_pdf %}
+                                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">
+                                        <i class="bi bi-file-earmark-pdf-fill me-1"></i>PDF
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-secondary bg-opacity-10 text-dark border">
+                                        <i class="bi bi-file-earmark-text-fill me-1"></i>Carta Escrita
+                                    </span>
+                                {% endif %}
+                                <span class="fw-semibold small text-dark">{{ carta.motivo_resumen }}</span>
+                            </div>
+
+                            <div class="d-flex flex-wrap gap-1 mt-2">
+                                <button type="button"
+                                        class="btn btn-sm fw-semibold py-1 px-2 text-white btn-leer-carta"
+                                        style="background: var(--muni-granate); font-size: 0.76rem;"
+                                        data-carta-id="{{ carta.id }}">
+                                    <i class="bi {% if carta.tipo_documento == 'PDF' and carta.archivo_pdf %}bi-file-earmark-pdf-fill{% else %}bi-book-half{% endif %} me-1"></i>
+                                    Leer Carta
+                                </button>
+                                {% if carta.tipo_documento == 'PDF' and carta.archivo_pdf %}
+                                    <a href="{% url 'descargar_carta_pdf_segura' carta.id %}" target="_blank"
+                                       class="btn btn-sm btn-outline-danger py-1 px-2" style="font-size: 0.76rem;" title="Abrir PDF en pestaña nueva (acceso protegido)">
+                                        <i class="bi bi-box-arrow-up-right"></i>
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-dark py-1 px-2" style="font-size: 0.74rem;" title="Verificar sello SHA-256"
+                                            onclick="verificarIntegridadSGR('{% url 'verificar_integridad_documento' 'carta' carta.id %}')">
+                                        <i class="bi bi-fingerprint"></i>
+                                    </button>
+                                {% endif %}
+                            </div>
+
+                            <!-- Datos completos seguros de la carta para el modal lector -->
+                            <template id="datos-carta-{{ carta.id }}"
+                                data-codigo="{{ carta.codigo }}"
+                                data-numero="{{ carta.numero_carta }}"
+                                data-fecha="{{ carta.fecha_ingreso|date:'d/m/Y' }}"
+                                data-remitente="{{ carta.remitente }}"
+                                data-destinatario="{{ carta.destinatario }}"
+                                data-telefono="{{ carta.telefono|default:'No informado' }}"
+                                data-delegacion="{{ carta.delegacion.nombre }}"
+                                data-responsable="{{ carta.responsable_seguimiento.nombre_completo }}"
+                                data-area="{{ carta.area_derivada|default:'Sin derivación registrada' }}"
+                                data-compromiso="{{ carta.fecha_respuesta_compromiso|date:'d/m/Y'|default:'Sin fecha definida' }}"
+                                data-estado="{{ carta.get_estado_display }}"
+                                data-tipo="{% if carta.tipo_documento == 'PDF' and carta.archivo_pdf %}PDF{% else %}ESCRITA{% endif %}"
+                                data-asunto="{{ carta.motivo_resumen }}"
+                                data-pdf-url="{% if carta.archivo_pdf %}{% url 'descargar_carta_pdf_segura' carta.id %}{% endif %}"
+                                data-pdf-download="{% if carta.archivo_pdf %}{% url 'descargar_carta_pdf_segura' carta.id %}?download=1{% endif %}"
+                                data-verify-url="{% if carta.archivo_pdf %}{% url 'verificar_integridad_documento' 'carta' carta.id %}{% endif %}"
+                                data-pronunciamiento="{{ carta.pronunciamiento|default:'' }}">{{ carta.materia }}</template>
                         </td>
-                        <td><span class="badge bg-secondary">{{ carta.get_estado_display }}</span></td>
                         <td>
-                            <form method="post" action="{% url 'cambiar_estado_carta' carta.id %}" class="d-flex gap-1">
+                            <div class="fw-semibold small">{{ carta.responsable_seguimiento.nombre_completo }}</div>
+                            <small class="text-muted d-block">{{ carta.area_derivada|default:"Sin área derivada" }}</small>
+                            {% if carta.fecha_respuesta_compromiso %}
+                                <small class="text-secondary d-block" style="font-size: 0.72rem;">
+                                    <i class="bi bi-clock me-1"></i>Compromiso: {{ carta.fecha_respuesta_compromiso|date:"d/m/Y" }}
+                                </small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if carta.estado == 'FINALIZADA' or carta.estado == 'APROBADA' %}
+                                <span class="badge bg-success">{{ carta.get_estado_display }}</span>
+                            {% elif carta.estado == 'EN_PROCESO' or carta.estado == 'DERIVADA' %}
+                                <span class="badge bg-primary">{{ carta.get_estado_display }}</span>
+                            {% elif carta.estado == 'NO_APLICA' %}
+                                <span class="badge bg-dark">{{ carta.get_estado_display }}</span>
+                            {% else %}
+                                <span class="badge bg-warning text-dark">{{ carta.get_estado_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <form method="post" action="{% url 'cambiar_estado_carta' carta.id %}" class="d-flex flex-wrap gap-1">
                                 {% csrf_token %}
-                                <select name="nuevo_estado" class="form-select form-select-sm" style="width: 135px;">
+                                <select name="nuevo_estado" class="form-select form-select-sm" style="width: 132px;">
                                     {% for cod, nombre in estados_carta %}
                                         <option value="{{ cod }}" {% if carta.estado == cod %}selected{% endif %}>{{ nombre }}</option>
                                     {% endfor %}
                                 </select>
-                                <input type="text" name="pronunciamiento" value="{{ carta.pronunciamiento }}" class="form-control form-control-sm" placeholder="Pronunciamiento..." style="width: 140px;">
-                                <button type="submit" class="btn btn-sm text-white" style="background: var(--muni-crimson);">Actualizar</button>
+                                <input type="text" name="pronunciamiento" value="{{ carta.pronunciamiento }}" class="form-control form-control-sm" placeholder="Pronunciamiento..." style="width: 155px;">
+                                <button type="submit" class="btn btn-sm text-white fw-semibold" style="background: var(--muni-crimson);">Actualizar</button>
                             </form>
                         </td>
                     </tr>
@@ -82,4 +369,241 @@
         </table>
     </div>
 </div>
+
+<!-- ==================== MODAL LECTOR PROFESIONAL DE CARTA ==================== -->
+<div class="modal fade" id="modalLectorCarta" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg overflow-hidden" style="border-radius: 16px;">
+            <div class="modal-header carta-lector-header py-3 px-4">
+                <div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        <span class="badge bg-light text-dark fw-bold" id="lectorCodigo">CA-0000</span>
+                        <span class="badge bg-white bg-opacity-25 text-white" id="lectorOficio">Oficio N° -</span>
+                        <span class="badge bg-warning text-dark" id="lectorTipoBadge">Carta Escrita</span>
+                        <span class="badge bg-dark" id="lectorEstadoBadge">Ingresada</span>
+                    </div>
+                    <h5 class="modal-title fw-bold mb-0 text-white" id="lectorAsuntoTitulo">Asunto de la Carta</h5>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <div class="modal-body p-4 bg-light">
+                <!-- Ficha de Metadatos -->
+                <div class="carta-meta-grid mb-3">
+                    <div class="row g-2 small">
+                        <div class="col-md-4">
+                            <span class="text-muted d-block" style="font-size: 0.72rem;">REMITENTE</span>
+                            <strong id="lectorRemitente">-</strong>
+                            <div class="text-muted" style="font-size: 0.74rem;"><i class="bi bi-telephone me-1"></i><span id="lectorTelefono">-</span></div>
+                        </div>
+                        <div class="col-md-4">
+                            <span class="text-muted d-block" style="font-size: 0.72rem;">DESTINATARIO / DELEGACIÓN</span>
+                            <strong id="lectorDestinatario">-</strong>
+                            <div class="text-muted" style="font-size: 0.74rem;"><i class="bi bi-geo-alt me-1"></i><span id="lectorDelegacion">-</span></div>
+                        </div>
+                        <div class="col-md-4">
+                            <span class="text-muted d-block" style="font-size: 0.72rem;">SEGUIMIENTO Y PLAZOS</span>
+                            <strong id="lectorResponsable">-</strong>
+                            <div class="text-muted" style="font-size: 0.74rem;">
+                                Área: <span id="lectorArea">-</span> · Ingreso: <span id="lectorFecha">-</span> · Compromiso: <span id="lectorCompromiso">-</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Visor para Carta Escrita -->
+                <div id="lectorBloqueEscrita" class="d-none">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small fw-bold text-uppercase text-muted" style="letter-spacing: 0.6px;">
+                            <i class="bi bi-file-earmark-text me-1" style="color: var(--muni-crimson);"></i>Contenido Oficial de la Carta
+                        </span>
+                    </div>
+                    <div class="carta-hoja-papel" id="lectorTextoCuerpo"></div>
+                </div>
+
+                <!-- Visor para Documento PDF -->
+                <div id="lectorBloquePdf" class="d-none">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <span class="small fw-bold text-uppercase text-muted" style="letter-spacing: 0.6px;">
+                            <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i>Visor de Documento PDF Adjunto
+                        </span>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" id="lectorBtnVerificarSha" class="btn btn-sm btn-outline-dark fw-semibold">
+                                <i class="bi bi-fingerprint me-1"></i>Verificar SHA-256
+                            </button>
+                            <a href="#" target="_blank" id="lectorBtnAbrirPdf" class="btn btn-sm btn-outline-danger fw-semibold">
+                                <i class="bi bi-box-arrow-up-right me-1"></i>Abrir en pantalla completa
+                            </a>
+                            <a href="#" id="lectorBtnDescargarPdf" class="btn btn-sm text-white fw-semibold" style="background: var(--muni-granate);">
+                                <i class="bi bi-download me-1"></i>Descargar PDF
+                            </a>
+                        </div>
+                    </div>
+                    <iframe id="lectorIframePdf" class="carta-pdf-iframe" title="Visor PDF de la Carta"></iframe>
+                </div>
+
+                <!-- Pronunciamiento Oficial -->
+                <div class="mt-3 p-3 rounded-3 bg-white border">
+                    <div class="small fw-bold text-uppercase text-muted mb-1" style="font-size: 0.72rem; letter-spacing: 0.6px;">
+                        <i class="bi bi-chat-square-quote-fill me-1" style="color: var(--muni-crimson);"></i>Pronunciamiento / Respuesta Institucional
+                    </div>
+                    <div class="small text-dark" id="lectorPronunciamiento">Sin pronunciamiento registrado aún.</div>
+                </div>
+            </div>
+
+            <div class="modal-footer bg-white border-top px-4 py-2">
+                <button type="button" class="btn btn-sm btn-secondary fw-semibold" data-bs-dismiss="modal">Cerrar Lector</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 1. Conmutador Escrita vs PDF en el formulario de ingreso
+    const radioEscrita = document.getElementById('radioTipoEscrita');
+    const radioPdf = document.getElementById('radioTipoPdf');
+    const cardEscrita = document.getElementById('cardTipoEscrita');
+    const cardPdf = document.getElementById('cardTipoPdf');
+    const bloqueEscrita = document.getElementById('bloqueCartaEscrita');
+    const bloquePdf = document.getElementById('bloqueCartaPdf');
+    const textareaMateria = document.getElementById('id_materia');
+    const inputPdf = document.getElementById('id_archivo_pdf');
+    const badgePdf = document.getElementById('badgeArchivoPdfInfo');
+    const alertaPdf = document.getElementById('alertaPdfInvalido');
+
+    function actualizarFormatoCarta() {
+        const esPdf = radioPdf && radioPdf.checked;
+        if (cardEscrita) cardEscrita.classList.toggle('activa', !esPdf);
+        if (cardPdf) cardPdf.classList.toggle('activa', esPdf);
+        if (bloqueEscrita) bloqueEscrita.classList.toggle('d-none', esPdf);
+        if (bloquePdf) bloquePdf.classList.toggle('d-none', !esPdf);
+
+        if (textareaMateria) {
+            textareaMateria.required = !esPdf;
+        }
+        if (inputPdf) {
+            inputPdf.required = esPdf;
+        }
+        if (!esPdf && alertaPdf) {
+            alertaPdf.classList.add('d-none');
+        }
+    }
+
+    if (radioEscrita) radioEscrita.addEventListener('change', actualizarFormatoCarta);
+    if (radioPdf) radioPdf.addEventListener('change', actualizarFormatoCarta);
+    actualizarFormatoCarta();
+
+    // Validación en vivo de extensión y peso del archivo PDF
+    if (inputPdf) {
+        inputPdf.addEventListener('change', function() {
+            if (alertaPdf) {
+                alertaPdf.classList.add('d-none');
+                alertaPdf.textContent = '';
+            }
+            if (badgePdf) badgePdf.classList.add('d-none');
+
+            const file = this.files && this.files[0];
+            if (!file) return;
+
+            const esExtensionPdf = file.name.toLowerCase().endsWith('.pdf');
+            const maxBytes = 15 * 1024 * 1024;
+
+            if (!esExtensionPdf) {
+                this.value = '';
+                if (alertaPdf) {
+                    alertaPdf.textContent = 'Formato no permitido: solo se aceptan archivos PDF (.pdf).';
+                    alertaPdf.classList.remove('d-none');
+                }
+                return;
+            }
+            if (file.size > maxBytes) {
+                this.value = '';
+                if (alertaPdf) {
+                    alertaPdf.textContent = 'El archivo supera el máximo permitido de 15 MB.';
+                    alertaPdf.classList.remove('d-none');
+                }
+                return;
+            }
+            if (badgePdf) {
+                const mb = (file.size / (1024 * 1024)).toFixed(2);
+                badgePdf.textContent = file.name + ' (' + mb + ' MB)';
+                badgePdf.classList.remove('d-none');
+            }
+        });
+    }
+
+    // 2. Modal Lector Profesional de Carta
+    const modalEl = document.getElementById('modalLectorCarta');
+    const iframePdf = document.getElementById('lectorIframePdf');
+
+    if (modalEl) {
+        modalEl.addEventListener('hidden.bs.modal', function() {
+            if (iframePdf) iframePdf.removeAttribute('src');
+        });
+    }
+
+    document.querySelectorAll('.btn-leer-carta').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const id = this.dataset.cartaId;
+            const tpl = document.getElementById('datos-carta-' + id);
+            if (!tpl || !modalEl) return;
+
+            const d = tpl.dataset;
+            document.getElementById('lectorCodigo').textContent = d.codigo || '';
+            document.getElementById('lectorOficio').textContent = 'Oficio N° ' + (d.numero || '-');
+            document.getElementById('lectorAsuntoTitulo').textContent = d.asunto || 'Carta Institucional';
+            document.getElementById('lectorEstadoBadge').textContent = d.estado || '';
+            document.getElementById('lectorRemitente').textContent = d.remitente || '-';
+            document.getElementById('lectorTelefono').textContent = d.telefono || 'No informado';
+            document.getElementById('lectorDestinatario').textContent = d.destinatario || '-';
+            document.getElementById('lectorDelegacion').textContent = d.delegacion || '-';
+            document.getElementById('lectorResponsable').textContent = d.responsable || '-';
+            document.getElementById('lectorArea').textContent = d.area || '-';
+            document.getElementById('lectorFecha').textContent = d.fecha || '-';
+            document.getElementById('lectorCompromiso').textContent = d.compromiso || '-';
+
+            const pronEl = document.getElementById('lectorPronunciamiento');
+            if (d.pronunciamiento && d.pronunciamiento.trim()) {
+                pronEl.textContent = d.pronunciamiento.trim();
+                pronEl.classList.remove('text-muted', 'fst-italic');
+            } else {
+                pronEl.textContent = 'Sin pronunciamiento oficial registrado aún.';
+                pronEl.classList.add('text-muted', 'fst-italic');
+            }
+
+            const bloqueEsc = document.getElementById('lectorBloqueEscrita');
+            const bloqueP = document.getElementById('lectorBloquePdf');
+            const tipoBadge = document.getElementById('lectorTipoBadge');
+
+            if (d.tipo === 'PDF' && d.pdfUrl) {
+                tipoBadge.textContent = 'Documento PDF';
+                tipoBadge.className = 'badge bg-danger';
+                bloqueEsc.classList.add('d-none');
+                bloqueP.classList.remove('d-none');
+                document.getElementById('lectorBtnAbrirPdf').href = d.pdfUrl;
+                document.getElementById('lectorBtnDescargarPdf').href = d.pdfDownload || (d.pdfUrl + '?download=1');
+                const btnSha = document.getElementById('lectorBtnVerificarSha');
+                if (btnSha) {
+                    btnSha.onclick = function() { if (d.verifyUrl) verificarIntegridadSGR(d.verifyUrl); };
+                }
+                iframePdf.src = d.pdfUrl;
+            } else {
+                tipoBadge.textContent = 'Carta Escrita';
+                tipoBadge.className = 'badge bg-warning text-dark';
+                bloqueP.classList.add('d-none');
+                bloqueEsc.classList.remove('d-none');
+                iframePdf.removeAttribute('src');
+                const cuerpo = (tpl.textContent || '').trim();
+                document.getElementById('lectorTextoCuerpo').textContent = cuerpo || 'Esta carta no posee texto redactado.';
+            }
+
+            const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            modal.show();
+        });
+    });
+});
+</script>
 {% endblock %}

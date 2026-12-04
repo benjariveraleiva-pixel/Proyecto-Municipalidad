@@ -13,7 +13,36 @@
     <link rel="stylesheet" href="{% static 'css/municipalidad.css' %}">
     <!-- Driver.js + Estilos Tour Virtual SGR -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css">
-    <link rel="stylesheet" href="{% static 'css/sgr_tour.css' %}">
+    <link rel="stylesheet" href="{% static 'css/sgr_tour.css' %}?v=20261203d">
+    {% if sgr_session_guard_json %}
+    <script>
+        (function() {
+            try {
+                var guard = {{ sgr_session_guard_json|safe }};
+                function validarVentana() {
+                    if (guard.needs_logout) {
+                        document.documentElement.style.visibility = 'hidden';
+                        window.location.replace(guard.logout_url);
+                        return;
+                    }
+                    if (guard.init) {
+                        sessionStorage.setItem('sgr_window_token', guard.token);
+                        guard.init = false;
+                    } else if (sessionStorage.getItem('sgr_window_token') !== guard.token) {
+                        document.documentElement.style.visibility = 'hidden';
+                        window.location.replace(guard.logout_url);
+                    }
+                }
+                validarVentana();
+                window.addEventListener('pageshow', function(ev) {
+                    if (ev.persisted) {
+                        validarVentana();
+                    }
+                });
+            } catch (e) {}
+        })();
+    </script>
+    {% endif %}
 </head>
 <body>
 
@@ -197,7 +226,7 @@
                     </small>
                 </div>
             </div>
-            <a href="{% url 'logout' %}" class="btn btn-sm btn-light fw-bold ms-2" style="color: var(--muni-granate);" title="Cerrar sesión">
+            <a href="{% url 'logout' %}" class="btn btn-sm btn-light fw-bold ms-2" style="color: var(--muni-granate);" title="Cerrar sesión" onclick="try{sessionStorage.removeItem('sgr_window_token');}catch(e){}">
                 <i class="bi bi-box-arrow-right"></i> Salir
             </a>
         </div>
@@ -272,6 +301,9 @@
         </div>
     </div>
 
+    <!-- Escudo visual superior del Tour Virtual (evita cualquier traspaso sobre la barra roja) -->
+    <div id="sgrTopbarTourMask" class="sgr-topbar-tour-mask" aria-hidden="true"></div>
+
     <!-- ==================== PANEL CENTRO DE AYUDA POR NIVELES (?) ==================== -->
     <div id="sgrHelpBackdrop" class="sgr-help-backdrop"></div>
     <aside id="panelCentroAyudaSGR" class="sgr-help-drawer" aria-hidden="true">
@@ -301,8 +333,13 @@
             <button type="button" class="btn btn-sm btn-outline-danger w-100 fw-semibold mb-2" id="btnReiniciarTutorialesSGR">
                 <i class="bi bi-arrow-counterclockwise me-1"></i>Reiniciar tutoriales y ver bienvenida
             </button>
-            <div class="text-center text-muted" style="font-size: 0.7rem;">
+            <div class="text-center text-muted mb-1" style="font-size: 0.7rem;">
                 <i class="bi bi-info-circle me-1"></i>Si elige un tema de otra pantalla, el sistema navegará y lo abrirá automáticamente.
+            </div>
+            <div class="text-center">
+                <a href="{% url 'politica_privacidad' %}" class="text-decoration-none fw-semibold" style="font-size: 0.72rem; color: var(--muni-granate);">
+                    <i class="bi bi-shield-lock-fill me-1"></i>Política de Privacidad y Cumplimiento Legal (Leyes 19.628, 21.719 y 21.663)
+                </a>
             </div>
         </div>
     </aside>
@@ -321,13 +358,66 @@
         {{ sgr_tour_config|json_script:"sgr-tour-config" }}
     {% endif %}
 
+    <!-- Modal de Verificación Criptográfica SHA-256 (Ley N° 21.180 / DS N° 7/2023) -->
+    <div class="modal fade" id="modalIntegridadSha256" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden;">
+                <div class="modal-header text-white py-2 px-3" style="background: linear-gradient(135deg, var(--muni-granate-dark), var(--muni-crimson));">
+                    <h6 class="modal-title fw-bold mb-0"><i class="bi bi-fingerprint me-2"></i>Verificación Criptográfica SHA-256</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body p-3" id="cuerpoModalSha256">
+                    <div class="text-center py-3 text-muted small">Calculando huella digital SHA-256...</div>
+                </div>
+                <div class="modal-footer py-2 bg-light">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        window.verificarIntegridadSGR = async function(urlEndpoint) {
+            const modalEl = document.getElementById('modalIntegridadSha256');
+            const cuerpo = document.getElementById('cuerpoModalSha256');
+            if (!modalEl || !cuerpo) return;
+            cuerpo.innerHTML = '<div class="text-center py-3 text-muted small"><div class="spinner-border spinner-border-sm text-danger me-2"></div>Recalculando sello criptográfico SHA-256 en servidor...</div>';
+            const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            modal.show();
+            try {
+                const resp = await fetch(urlEndpoint, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                const data = await resp.json();
+                if (!data.ok) {
+                    cuerpo.innerHTML = '<div class="alert alert-danger small mb-0"><i class="bi bi-x-circle-fill me-1"></i>' + (data.error || 'No se pudo verificar el documento.') + '</div>';
+                    return;
+                }
+                let badgeHtml = '';
+                if (data.estado === 'INTEGRO') {
+                    badgeHtml = '<div class="alert alert-success border-0 py-2 mb-3"><div class="fw-bold"><i class="bi bi-patch-check-fill me-1"></i>Documento 100% Íntegro y Auténtico</div><div class="small">La huella SHA-256 actual coincide exactamente con el sello original al momento de la carga (Ley N° 21.180).</div></div>';
+                } else if (data.estado === 'SELLADO_AHORA') {
+                    badgeHtml = '<div class="alert alert-info border-0 py-2 mb-3"><div class="fw-bold"><i class="bi bi-shield-check me-1"></i>Sello Criptográfico Registrado</div><div class="small">Archivo histórico previo a la actualización: su huella SHA-256 ha sido calculada y sellada desde hoy.</div></div>';
+                } else if (data.estado === 'ALTERADO') {
+                    badgeHtml = '<div class="alert alert-danger border-0 py-2 mb-3"><div class="fw-bold"><i class="bi bi-exclamation-octagon-fill me-1"></i>ALERTA CRÍTICA: Integridad Comprometida</div><div class="small">El archivo en disco NO coincide con su huella SHA-256 original. Se registró un evento crítico en la bitácora de auditoría.</div></div>';
+                } else {
+                    badgeHtml = '<div class="alert alert-warning border-0 py-2 mb-3"><div class="fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>Archivo no encontrado en disco</div><div class="small">El archivo físico no está disponible para recalcular su huella.</div></div>';
+                }
+                cuerpo.innerHTML =
+                    badgeHtml +
+                    '<div class="small mb-2"><strong>Documento:</strong> ' + (data.codigo || '-') + '</div>' +
+                    '<div class="small mb-2"><strong>SHA-256 Registrado:</strong><code class="d-block p-2 mt-1 bg-light rounded border text-break" style="font-size:0.72rem;">' + (data.hash_guardado || 'No registrado') + '</code></div>' +
+                    '<div class="small mb-0"><strong>SHA-256 Actual en Servidor:</strong><code class="d-block p-2 mt-1 bg-light rounded border text-break" style="font-size:0.72rem;">' + (data.hash_actual || 'No disponible') + '</code></div>';
+            } catch (e) {
+                cuerpo.innerHTML = '<div class="alert alert-danger small mb-0">Error de comunicación al verificar la integridad del documento.</div>';
+            }
+        };
+    </script>
     {% block extra_js %}{% endblock %}
     {% if sgr_tour_config %}
         <script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js"></script>
-        <script src="{% static 'js/sgr_tour_guiones.js' %}"></script>
-        <script src="{% static 'js/sgr_tour_engine.js' %}"></script>
+        <script src="{% static 'js/sgr_tour_guiones.js' %}?v=20261203d"></script>
+        <script src="{% static 'js/sgr_tour_engine.js' %}?v=20261203d"></script>
     {% endif %}
 </body>
 </html>

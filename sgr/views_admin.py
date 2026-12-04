@@ -8,6 +8,7 @@ from django.forms import modelform_factory
 from django.http import Http404
 from django.shortcuts import render, redirect, get_object_or_404
 
+from .security_utils import registrar_evento_auditoria
 from .models import (
     Delegacion, Territorio, Cargo, Rol, Funcionario,
     Vecino, JuntaVecinos, ParticipacionJunta, Hito,
@@ -352,7 +353,7 @@ ADMIN_MODELS = {
             ('delegacion', 'Delegación'),
             ('estado', 'Estado'),
         ],
-        'search_fields': ['codigo', 'numero_carta', 'remitente', 'destinatario', 'materia'],
+        'search_fields': ['codigo', 'numero_carta', 'remitente', 'destinatario', 'asunto', 'materia'],
     },
     'gestiones-sociales': {
         'model': GestionSocial,
@@ -391,6 +392,7 @@ ADMIN_MODELS = {
     'historial-tubo': {
         'model': HistorialTubo,
         'nombre': 'Historial del Tubo',
+        'inmutable': True,
         'nombre_singular': 'Registro de Historial',
         'categoria': 'Auditoría e Historial',
         'icono': 'bi-clock-history',
@@ -410,14 +412,17 @@ ADMIN_MODELS = {
         'nombre_singular': 'Registro de Auditoría',
         'categoria': 'Auditoría e Historial',
         'icono': 'bi-journal-text',
+        'inmutable': True,
         'list_display': [
             ('fecha_hora', 'Fecha y Hora'),
+            ('nivel', 'Nivel'),
             ('usuario', 'Usuario'),
+            ('ip_origen', 'IP Origen'),
             ('modulo', 'Módulo'),
             ('accion', 'Acción'),
             ('detalle', 'Detalle'),
         ],
-        'search_fields': ['modulo', 'accion', 'detalle', 'usuario__nombres', 'usuario__apellidos'],
+        'search_fields': ['modulo', 'accion', 'detalle', 'ip_origen', 'nivel', 'usuario__nombres', 'usuario__apellidos'],
     },
 }
 
@@ -488,15 +493,15 @@ def _formatear_valor(obj, campo):
     return {'tipo': 'texto', 'valor': texto}
 
 
-def _registrar_auditoria(request, cfg, accion, detalle):
+def _registrar_auditoria(request, cfg, accion, detalle, nivel='INFO'):
     if cfg['model'] is BitacoraAuditoria:
         return
-    func_actual = getattr(request.user, 'funcionario', None)
-    BitacoraAuditoria.objects.create(
-        usuario=func_actual,
+    registrar_evento_auditoria(
+        request,
         modulo=f"Admin Desarrollador / {cfg['nombre']}",
         accion=accion,
-        detalle=detalle
+        detalle=detalle,
+        nivel=nivel,
     )
 
 
@@ -566,6 +571,9 @@ def admin_sgr_list(request, slug):
 @solo_desarrollador
 def admin_sgr_crear(request, slug):
     cfg = _obtener_config_o_404(slug)
+    if cfg.get('inmutable'):
+        messages.error(request, f"El registro '{cfg['nombre']}' es inmutable por normativa legal (Ley N° 21.663 / N° 21.180) y solo el sistema puede generar entradas.")
+        return redirect('admin_sgr_list', slug=slug)
     FormClass = _construir_form_class(cfg)
 
     if request.method == 'POST':
@@ -591,6 +599,9 @@ def admin_sgr_crear(request, slug):
 @solo_desarrollador
 def admin_sgr_editar(request, slug, pk):
     cfg = _obtener_config_o_404(slug)
+    if cfg.get('inmutable'):
+        messages.error(request, f"'{cfg['nombre']}' es inmutable por mandato legal (Ley N° 21.663 / Ley N° 21.459) y no puede ser alterado.")
+        return redirect('admin_sgr_list', slug=slug)
     obj = get_object_or_404(cfg['model'], pk=pk)
     FormClass = _construir_form_class(cfg)
 
@@ -619,6 +630,9 @@ def admin_sgr_editar(request, slug, pk):
 def admin_sgr_eliminar(request, slug, pk):
     if request.method == 'POST':
         cfg = _obtener_config_o_404(slug)
+        if cfg.get('inmutable'):
+            messages.error(request, f"'{cfg['nombre']}' es inmutable y debe conservarse por al menos 12 meses (Ley N° 21.663).")
+            return redirect('admin_sgr_list', slug=slug)
         obj = get_object_or_404(cfg['model'], pk=pk)
         nombre_obj = str(obj)
         try:

@@ -15,7 +15,8 @@
     </div>
 
     <div class="collapse mt-3 pt-3 border-top" id="collapseNuevaSocial">
-        <form method="post" class="row g-3" data-tour="social-formulario">
+        <div class="sgr-tour-wrap" data-tour="social-formulario">
+        <form method="post" class="row g-3">
             {% csrf_token %}
             <input type="hidden" name="crear_gestion" value="1">
             <div class="col-md-4">
@@ -36,6 +37,7 @@
                 <button type="submit" class="btn-muni w-100">Ingresar Caso</button>
             </div>
         </form>
+        </div>
     </div>
 </div>
 

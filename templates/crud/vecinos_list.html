@@ -1,7 +1,20 @@
 {% extends 'base.html' %}
 {% block content %}
-<div class="muni-card animate-fade-up">
-    <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3">
+<div class="muni-card mb-3 animate-fade-up py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="small text-muted">
+            <i class="bi bi-shield-check text-success me-1"></i>
+            <strong>Protección de Datos Personales (Ley N° 19.628 y Ley N° 21.719):</strong>
+            Desde este directorio puede ejercer los derechos <strong>ARCOPB</strong> del titular (Exportar/Portabilidad JSON, Bloqueo Temporal y Supresión/Anonimización sin perder estadísticas).
+        </div>
+        <a href="{% url 'politica_privacidad' %}" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.74rem;">
+            <i class="bi bi-book me-1"></i>Política de Privacidad
+        </a>
+    </div>
+</div>
+
+<div class="muni-card animate-fade-up delay-1">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 border-bottom pb-3">
         <h4 class="fw-bold mb-0" style="color: var(--muni-granate);"><i class="bi bi-person-vcard-fill me-2"></i>Directorio de Vecinos</h4>
         <a href="{% url 'vecinos_crear' %}" class="btn-muni" data-tour="vecinos-btn-nuevo"><i class="bi bi-plus-circle-fill"></i> Registrar Vecino</a>
     </div>
@@ -14,23 +27,57 @@
                     <th>Nombre Completo</th>
                     <th>Teléfono</th>
                     <th>Territorio</th>
-                    <th>Estado</th>
-                    <th>Acciones</th>
+                    <th>Estado / Privacidad</th>
+                    <th>Acciones y Derechos ARCOPB</th>
                 </tr>
             </thead>
             <tbody>
                 {% for v in vecinos %}
-                <tr>
+                <tr class="{% if v.anonimizado %}opacity-50{% endif %}">
                     <td class="fw-bold">{{ v.rut }}</td>
                     <td>{{ v.nombres }} {{ v.apellidos }}</td>
                     <td>{{ v.telefono }}</td>
                     <td>{{ v.territorio.nombre }}</td>
                     <td>
-                        {% if v.activo %}<span class="badge bg-success">Activo</span>
-                        {% else %}<span class="badge bg-secondary">Inactivo</span>{% endif %}
+                        {% if v.anonimizado %}
+                            <span class="badge bg-dark"><i class="bi bi-incognito me-1"></i>Anonimizado</span>
+                        {% elif v.bloqueo_datos %}
+                            <span class="badge bg-warning text-dark"><i class="bi bi-lock-fill me-1"></i>Bloqueo ARCOPB</span>
+                        {% elif v.activo %}
+                            <span class="badge bg-success">Activo</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Inactivo</span>
+                        {% endif %}
                     </td>
                     <td>
-                        <a href="{% url 'vecinos_editar' v.id %}" class="btn btn-sm btn-light"><i class="bi bi-pencil-fill text-primary"></i> Editar</a>
+                        <div class="d-flex flex-wrap gap-1">
+                            {% if not v.anonimizado %}
+                                <a href="{% url 'vecinos_editar' v.id %}" class="btn btn-sm btn-light border py-0 px-2" title="Rectificar datos">
+                                    <i class="bi bi-pencil-fill text-primary"></i> Editar
+                                </a>
+                            {% endif %}
+                            <a href="{% url 'vecino_exportar_datos' v.id %}" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Derecho de Acceso y Portabilidad (Exportar JSON)">
+                                <i class="bi bi-filetype-json me-1"></i>JSON
+                            </a>
+                            {% if not v.anonimizado and request.user.is_superuser or not v.anonimizado and request.user.funcionario.es_admin or not v.anonimizado and request.user.funcionario.es_delegado %}
+                                <form method="post" action="{% url 'vecino_toggle_bloqueo' v.id %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm {% if v.bloqueo_datos %}btn-outline-success{% else %}btn-outline-warning text-dark{% endif %} py-0 px-2"
+                                            title="{% if v.bloqueo_datos %}Levantar bloqueo temporal{% else %}Aplicar derecho de bloqueo temporal (ARCOPB){% endif %}">
+                                        <i class="bi {% if v.bloqueo_datos %}bi-unlock-fill{% else %}bi-lock-fill{% endif %}"></i>
+                                    </button>
+                                </form>
+                            {% endif %}
+                            {% if not v.anonimizado and request.user.is_superuser or not v.anonimizado and request.user.funcionario.es_admin %}
+                                <form method="post" action="{% url 'vecino_anonimizar' v.id %}" class="d-inline"
+                                      onsubmit="return confirm('¿Confirma la ANONIMIZACIÓN DEFINITIVA de {{ v.nombre_completo|escapejs }} ({{ v.rut|escapejs }}) conforme a la Ley N° 21.719? Esta acción suprime sus datos personales preservando las métricas estadísticas y no se puede deshacer.');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="Derecho de Supresión / Anonimización definitiva (ARCOPB)">
+                                        <i class="bi bi-person-x-fill"></i>
+                                    </button>
+                                </form>
+                            {% endif %}
+                        </div>
                     </td>
                 </tr>
                 {% empty %}

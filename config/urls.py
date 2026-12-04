@@ -38,6 +38,10 @@ urlpatterns = [
     path('vecinos/nuevo/', views.VecinoCreateView.as_view(), name='vecinos_crear'),
     path('vecinos/registro-rapido/', views.vecino_registro_rapido_view, name='vecino_registro_rapido'),
     path('vecinos/<int:pk>/editar/', views.VecinoUpdateView.as_view(), name='vecinos_editar'),
+    # Derechos ARCOPB de Protección de Datos (Ley N° 19.628 / N° 21.719)
+    path('vecinos/<int:pk>/exportar-datos/', views.vecino_exportar_datos_view, name='vecino_exportar_datos'),
+    path('vecinos/<int:pk>/toggle-bloqueo/', views.vecino_toggle_bloqueo_view, name='vecino_toggle_bloqueo'),
+    path('vecinos/<int:pk>/anonimizar/', views.vecino_anonimizar_view, name='vecino_anonimizar'),
 
     path('juntas/', views.JuntaListView.as_view(), name='juntas_list'),
     path('juntas/nueva/', views.JuntaCreateView.as_view(), name='juntas_crear'),
@@ -59,6 +63,13 @@ urlpatterns = [
     path('seguridad/recuperar-clave/', views.recuperar_clave_view, name='recuperar_clave'),
     path('seguridad/verificar-codigo/', views.verificar_codigo_view, name='verificar_codigo_recuperacion'),
     path('seguridad/nueva-clave/', views.nueva_clave_recuperacion_view, name='nueva_clave_recuperacion'),
+    path('seguridad/verificar-mfa/', views.verificar_mfa_view, name='verificar_mfa'),
+    path('seguridad/politica-privacidad/', views.politica_privacidad_view, name='politica_privacidad'),
+
+    # Descarga Protegida de Archivos Privados y Verificación Criptográfica SHA-256
+    path('archivos/evidencia/<int:pk>/', views.descargar_evidencia_segura, name='descargar_evidencia_segura'),
+    path('archivos/carta/<int:pk>/', views.descargar_carta_pdf_segura, name='descargar_carta_pdf_segura'),
+    path('archivos/verificar-integridad/<str:tipo>/<int:pk>/', views.verificar_integridad_documento_view, name='verificar_integridad_documento'),
 
     # Gestiones Sociales, Reportes y Bitácora
     path('gestiones-sociales/', views.gestiones_sociales_view, name='gestiones_sociales'),
@@ -78,8 +89,9 @@ urlpatterns = [
     path('administracion/<slug:slug>/<int:pk>/eliminar/', views_admin.admin_sgr_eliminar, name='admin_sgr_eliminar'),
 ]
 
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# NOTA DE SEGURIDAD (Ley 21.719 / DS N° 7/2023):
+# Los archivos privados en /media/ se entregan únicamente mediante vistas
+# autenticadas y autorizadas (descargar_evidencia_segura y descargar_carta_pdf_segura).
 
 handler400 = 'sgr.error_handlers.error_400_view'
 handler403 = 'sgr.error_handlers.error_403_view'

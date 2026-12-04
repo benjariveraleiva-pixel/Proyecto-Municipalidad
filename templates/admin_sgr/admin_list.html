@@ -14,15 +14,22 @@
         </div>
 
         <div class="d-flex gap-2">
-            <a href="{% url 'admin_sgr_crear' slug %}" class="btn-muni text-decoration-none" data-tour="adminlist-btn-nuevo">
-                <i class="bi bi-plus-circle-fill"></i> Nuevo {{ cfg.nombre_singular }}
-            </a>
+            {% if cfg.inmutable %}
+                <span class="badge bg-dark px-3 py-2 d-inline-flex align-items-center">
+                    <i class="bi bi-lock-fill text-warning me-2"></i>Registro Inmutable por Ley N° 21.663 (Solo Lectura)
+                </span>
+            {% else %}
+                <a href="{% url 'admin_sgr_crear' slug %}" class="btn-muni text-decoration-none" data-tour="adminlist-btn-nuevo">
+                    <i class="bi bi-plus-circle-fill"></i> Nuevo {{ cfg.nombre_singular }}
+                </a>
+            {% endif %}
         </div>
     </div>
 </div>
 
 <div class="muni-card animate-fade-up delay-1">
-    <form method="get" class="row g-2 mb-3 pb-3 border-bottom align-items-center" data-tour="adminlist-buscador">
+    <div class="sgr-tour-wrap mb-3 pb-3 border-bottom" data-tour="adminlist-buscador">
+    <form method="get" class="row g-2 align-items-center">
         <div class="col-md-8">
             <div class="input-group input-group-sm">
                 <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
@@ -37,6 +44,7 @@
             <span class="badge bg-light text-dark border">Mostrando hasta 200 registros más recientes</span>
         </div>
     </form>
+    </div>
 
     <div class="table-responsive" data-tour="adminlist-tabla">
         <table class="table-muni">
@@ -65,18 +73,22 @@
                         </td>
                     {% endfor %}
                     <td class="text-end">
-                        <div class="d-inline-flex gap-1">
-                            <a href="{% url 'admin_sgr_editar' slug fila.pk %}" class="btn btn-sm btn-outline-primary py-0 px-2" title="Editar">
-                                <i class="bi bi-pencil-fill"></i> Editar
-                            </a>
-                            <form method="post" action="{% url 'admin_sgr_eliminar' slug fila.pk %}" class="d-inline"
-                                  onsubmit="return confirm('¿Seguro que desea eliminar permanentemente el registro: {{ fila.titulo|escapejs }}?');">
-                                {% csrf_token %}
-                                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="Eliminar">
-                                    <i class="bi bi-trash-fill"></i>
-                                </button>
-                            </form>
-                        </div>
+                        {% if cfg.inmutable %}
+                            <span class="badge bg-light text-secondary border"><i class="bi bi-shield-lock me-1"></i>Protegido</span>
+                        {% else %}
+                            <div class="d-inline-flex gap-1">
+                                <a href="{% url 'admin_sgr_editar' slug fila.pk %}" class="btn btn-sm btn-outline-primary py-0 px-2" title="Editar">
+                                    <i class="bi bi-pencil-fill"></i> Editar
+                                </a>
+                                <form method="post" action="{% url 'admin_sgr_eliminar' slug fila.pk %}" class="d-inline"
+                                      onsubmit="return confirm('¿Seguro que desea eliminar permanentemente el registro: {{ fila.titulo|escapejs }}?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="Eliminar">
+                                        <i class="bi bi-trash-fill"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        {% endif %}
                     </td>
                 </tr>
                 {% empty %}

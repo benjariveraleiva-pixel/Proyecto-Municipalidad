@@ -2,7 +2,8 @@
 
 {% block content %}
 <!-- Tarjetas Resumen de Verificación -->
-<div class="row g-3 mb-4 animate-fade-up" data-tour="verif-tarjetas">
+<div class="sgr-tour-wrap mb-4" data-tour="verif-tarjetas">
+<div class="row g-3 animate-fade-up">
     <div class="col-md-3">
         <div class="muni-card muni-card-accent py-3">
             <small class="text-muted fw-bold">Pendientes de Revisión</small>
@@ -27,6 +28,7 @@
             <h3 class="fw-extrabold mb-0 text-danger">{{ resumen.antecedentes }}</h3>
         </div>
     </div>
+</div>
 </div>
 
 <div class="muni-card animate-fade-up delay-1">
@@ -99,10 +101,14 @@
                                 <span class="badge {% if ev.etapa == 'TERMINADO' %}bg-success{% elif ev.etapa == 'PROBLEMA' %}bg-warning text-dark{% else %}bg-secondary{% endif %} mb-1" style="font-size: 0.68rem;">
                                     {{ ev.get_etapa_display }}
                                 </span>
-                                <div>
-                                    <a href="{{ ev.archivo.url }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2">
+                                <div class="d-flex flex-wrap gap-1">
+                                    <a href="{% url 'descargar_evidencia_segura' ev.id %}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2">
                                         <i class="bi bi-eye-fill me-1"></i>Ver {{ ev.codigo }}
                                     </a>
+                                    <button type="button" class="btn btn-sm btn-outline-dark py-0 px-2" style="font-size: 0.72rem;" title="Verificar sello criptográfico SHA-256"
+                                            onclick="verificarIntegridadSGR('{% url 'verificar_integridad_documento' 'evidencia' ev.id %}')">
+                                        <i class="bi bi-fingerprint me-1"></i>SHA-256
+                                    </button>
                                 </div>
                                 {% if ev.observacion %}
                                     <small class="d-block text-muted" style="font-size: 0.72rem;">{{ ev.observacion }}</small>
