@@ -122,31 +122,9 @@ class RolesRequeridosMixin(LoginRequiredMixin):
         return super().dispatch(request, *args, **kwargs)
 
 
-def enviar_correo_institucional(destinatario, asunto, cuerpo):
-    remitente = config('EMAIL_HOST_USER')
-    clave = config('EMAIL_HOST_PASSWORD')
-
-    try:
-        send_mail(
-            subject=asunto,
-            message=cuerpo,
-            from_email=remitente,
-            recipient_list=[destinatario],
-            fail_silently=False,
-        )
-    except Exception:
-        import smtplib
-        from email.mime.text import MIMEText
-
-        msg = MIMEText(cuerpo, 'plain', 'utf-8')
-        msg['Subject'] = asunto
-        msg['From'] = f"SGR Municipalidad de La Serena <{remitente}>"
-        msg['To'] = destinatario
-
-        with smtplib.SMTP('smtp.gmail.com', 587) as server:
-            server.starttls()
-            server.login(remitente, clave)
-            server.send_message(msg)
+def enviar_correo_institucional(destinatario, asunto, cuerpo, **kwargs):
+    from .email_utils import enviar_correo_institucional_html
+    return enviar_correo_institucional_html(destinatario, asunto, cuerpo, **kwargs)
 
 
 def _completar_login_sesion(request, user, func, detalle_extra='Ingreso exitoso al SGR'):
@@ -232,7 +210,21 @@ def login_institucional(request):
                     f"Ilustre Municipalidad de La Serena"
                 )
                 try:
-                    enviar_correo_institucional(func.correo, asunto, cuerpo)
+                    enviar_correo_institucional(
+                        func.correo,
+                        asunto,
+                        cuerpo,
+                        tipo='mfa',
+                        titulo='Código de Verificación en Dos Pasos (MFA)',
+                        codigo_destacado=codigo,
+                        etiqueta_codigo='Código de Acceso Temporal (2FA)',
+                        vigencia_codigo='Válido por 5 minutos (máximo 3 intentos).',
+                        detalles=[
+                            {'etiqueta': 'Cuenta institucional', 'valor': func.user.username, 'mono': True},
+                            {'etiqueta': 'Dirección IP detectada', 'valor': ip or 'No disponible', 'mono': True},
+                        ],
+                        titulo_detalles='Detalles del Inicio de Sesión',
+                    )
                     request.session['mfa_pending_user_id'] = user.id
                     request.session['mfa_pending_intentos'] = 0
                     registrar_evento_auditoria(
@@ -271,11 +263,43 @@ def login_institucional(request):
 
             if func:
                 func.intentos_fallidos += 1
+                bloqueo_recien_activado = False
                 if func.intentos_fallidos >= 5:
                     func.bloqueado_hasta = timezone.now() + timezone.timedelta(minutes=15)
                     nivel_evento = 'ALERTA'
                     accion_evento = 'Cuenta Bloqueada por Fuerza Bruta'
+                    bloqueo_recien_activado = (func.intentos_fallidos == 5)
                 func.save(update_fields=['intentos_fallidos', 'bloqueado_hasta'])
+
+                if bloqueo_recien_activado and func.correo:
+                    asunto_alerta = "Alerta de Seguridad: Cuenta Bloqueada Temporalmente | SGR La Serena"
+                    cuerpo_alerta = (
+                        f"Hola {func.nombre_completo},\n\n"
+                        f"Por protección de su cuenta institucional, el Sistema de Gestión de Resultados (SGR) "
+                        f"ha activado un bloqueo temporal de 15 minutos tras detectarse 5 intentos fallidos consecutivos de inicio de sesión.\n\n"
+                        f"Cuenta: {func.user.username}\n"
+                        f"Dirección IP detectada: {ip or 'No disponible'}\n\n"
+                        f"Si usted no realizó estos intentos, restablezca su contraseña apenas expire el bloqueo y notifique a la Coordinación de Delegaciones.\n\n"
+                        f"Ilustre Municipalidad de La Serena"
+                    )
+                    try:
+                        enviar_correo_institucional(
+                            func.correo,
+                            asunto_alerta,
+                            cuerpo_alerta,
+                            tipo='alerta',
+                            titulo='Alerta: Bloqueo Temporal de Cuenta',
+                            detalles=[
+                                {'etiqueta': 'Cuenta protegida', 'valor': func.user.username, 'mono': True},
+                                {'etiqueta': 'Motivo', 'valor': '5 intentos fallidos consecutivos', 'mono': False},
+                                {'etiqueta': 'Duración del bloqueo', 'valor': '15 minutos', 'mono': False},
+                                {'etiqueta': 'Dirección IP detectada', 'valor': ip or 'No disponible', 'mono': True},
+                            ],
+                            titulo_detalles='Detalle del Incidente Preventivo (Ley N° 21.663)',
+                            boton_texto='Recuperar Contraseña en SGR',
+                        )
+                    except Exception:
+                        pass
 
             registrar_evento_auditoria(
                 request,
@@ -2098,7 +2122,21 @@ class FuncionarioCreateView(RolesRequeridosMixin, SuccessMessageMixin, CreateVie
             f"Coordinación de Delegaciones Municipales"
         )
         try:
-            enviar_correo_institucional(funcionario.correo, asunto, cuerpo)
+            enviar_correo_institucional(
+                funcionario.correo,
+                asunto,
+                cuerpo,
+                tipo='activacion',
+                titulo='Activación de Cuenta Institucional',
+                detalles=[
+                    {'etiqueta': 'Usuario institucional', 'valor': user.username, 'mono': True},
+                    {'etiqueta': 'Contraseña temporal (1 uso)', 'valor': clave_temporal, 'mono': True},
+                    {'etiqueta': 'Delegación asignada', 'valor': funcionario.delegacion.nombre, 'mono': False},
+                    {'etiqueta': 'Cargo', 'valor': funcionario.cargo.nombre, 'mono': False},
+                ],
+                titulo_detalles='Credenciales de Primer Acceso',
+                boton_texto='Activar Mi Cuenta en el SGR',
+            )
             messages.success(self.request, f"Funcionario registrado y credencial temporal enviada al correo {funcionario.correo}.")
         except Exception:
             messages.warning(self.request, f"Funcionario creado. Credencial temporal para {user.username}: {clave_temporal}")
@@ -2720,7 +2758,22 @@ def recuperar_clave_view(request):
                 f"Coordinación de Delegaciones\nIlustre Municipalidad de La Serena"
             )
             try:
-                enviar_correo_institucional(func.correo, asunto, mensaje)
+                enviar_correo_institucional(
+                    func.correo,
+                    asunto,
+                    mensaje,
+                    tipo='recuperacion',
+                    titulo='Código de Recuperación de Contraseña',
+                    codigo_destacado=codigo,
+                    etiqueta_codigo='Código de Recuperación (Un Solo Uso)',
+                    vigencia_codigo='Este código tiene una vigencia de 10 minutos.',
+                    detalles=[
+                        {'etiqueta': 'Usuario', 'valor': func.user.username, 'mono': True},
+                        {'etiqueta': 'Correo registrado', 'valor': func.correo, 'mono': False},
+                    ],
+                    titulo_detalles='Datos de la Solicitud',
+                    boton_texto='Ir a la Plataforma SGR',
+                )
             except Exception as e:
                 messages.error(request, f"Error SMTP: {e}")
                 return render(request, 'recuperar_clave.html')
@@ -2806,7 +2859,16 @@ def nueva_clave_recuperacion_view(request):
                 enviar_correo_institucional(
                     func.correo,
                     "Confirmación de Cambio de Contraseña | SGR La Serena",
-                    f"Hola {func.nombre_completo},\n\nSu contraseña del Sistema SGR ha sido actualizada exitosamente."
+                    f"Hola {func.nombre_completo},\n\nSu contraseña del Sistema de Gestión de Resultados (SGR) ha sido actualizada exitosamente y su cuenta se encuentra activa.",
+                    tipo='exito',
+                    titulo='Contraseña Actualizada con Éxito',
+                    detalles=[
+                        {'etiqueta': 'Usuario', 'valor': func.user.username, 'mono': True},
+                        {'etiqueta': 'Estado de la cuenta', 'valor': 'Activa y protegida', 'mono': False},
+                        {'etiqueta': 'Dirección IP', 'valor': obtener_ip_cliente(request) or 'No disponible', 'mono': True},
+                    ],
+                    titulo_detalles='Confirmación de Seguridad',
+                    boton_texto='Iniciar Sesión en el SGR',
                 )
             except Exception:
                 pass

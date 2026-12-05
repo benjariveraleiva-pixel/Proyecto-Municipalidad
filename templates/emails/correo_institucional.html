@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <title>{{ asunto }}</title>
+</head>
+<body style="margin:0; padding:0; background-color:#E8EDF3; font-family:'Segoe UI', Roboto, -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; color:#1E293B; -webkit-font-smoothing:antialiased;">
+
+  <!-- Preheader oculto para vista previa en bandeja -->
+  <div style="display:none; max-height:0; overflow:hidden; opacity:0; font-size:1px; line-height:1px; color:#E8EDF3;">
+    {{ preheader }}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
+  </div>
+
+  <!-- Lienzo exterior -->
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#E8EDF3; width:100%; border-collapse:collapse;">
+    <tr>
+      <td align="center" style="padding:28px 14px 36px 14px;">
+
+        <!-- Marco Principal de Aplicación SGR (620px) -->
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="620" style="max-width:620px; width:100%; background-color:#F4F6F9; border-radius:16px; overflow:hidden; border:1px solid #CBD5E1; border-collapse:separate;">
+
+          <!-- ==================== 1. TOPBAR INSTITUCIONAL (.muni-topbar) ==================== -->
+          <tr>
+            <td style="background-color:#6B0F1A; background-image:linear-gradient(90deg, #A51C30 0%, #6B0F1A 100%); padding:13px 26px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                <tr>
+                  <td align="left" valign="middle" style="font-size:12.5px; font-weight:800; color:#FFFFFF; letter-spacing:0.2px;">
+                    Sistema de Gestión de Resultados (SGR)
+                  </td>
+                  <td align="right" valign="middle">
+                    <span style="display:inline-block; background-color:rgba(255,255,255,0.16); border:1px solid rgba(255,255,255,0.34); color:#FFFFFF; font-size:10.5px; font-weight:700; padding:4px 11px; border-radius:50px; letter-spacing:0.3px;">
+                      {{ tema.topbar_pill }}
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- ==================== 2. CABECERA INSTITUCIONAL TIPOGRÁFICA (HTML/CSS PURO) ==================== -->
+          <tr>
+            <td style="background-color:#4A0810; background-image:linear-gradient(135deg, #4A0810 0%, #6B0F1A 55%, #A51C30 100%); padding:28px 30px 26px 30px; border-bottom:3px solid #D4AF37;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                <!-- Identidad Institucional Superior -->
+                <tr>
+                  <td align="left" style="padding-bottom:16px; border-bottom:1px solid rgba(255,255,255,0.16);">
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                      <tr>
+                        <td align="left" valign="middle">
+                          <div style="font-family:Georgia, 'Times New Roman', serif; font-size:19px; font-weight:700; letter-spacing:1.4px; color:#FFFFFF; text-transform:uppercase; line-height:1.2;">
+                            ILUSTRE MUNICIPALIDAD DE LA SERENA
+                          </div>
+                          <div style="font-size:11.5px; font-weight:600; letter-spacing:0.8px; color:#FDE68A; text-transform:uppercase; margin-top:4px;">
+                            Coordinación de Delegaciones Municipales
+                          </div>
+                        </td>
+                        <td align="right" valign="middle" width="58" style="width:58px;">
+                          <!-- Sello tipográfico CSS puro sin archivos adjuntos -->
+                          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="48" style="width:48px; border-collapse:separate; background-color:rgba(255,255,255,0.10); border:1.5px solid #D4AF37; border-radius:10px;">
+                            <tr>
+                              <td align="center" valign="middle" height="44" style="height:44px; font-family:Georgia, 'Times New Roman', serif; font-size:14px; font-weight:700; letter-spacing:1px; color:#FFF8DB;">
+                                SGR
+                              </td>
+                            </tr>
+                          </table>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- Etiqueta y Título del Correo -->
+                <tr>
+                  <td align="left" style="padding-top:18px;">
+                    <div style="display:inline-block; background-color:rgba(212,175,55,0.20); border:1px solid rgba(212,175,55,0.70); color:#FFF8DB; font-size:10px; font-weight:700; letter-spacing:0.9px; text-transform:uppercase; padding:3px 11px; border-radius:50px; margin-bottom:10px;">
+                      {{ tema.etiqueta }}
+                    </div>
+                    <h1 style="margin:0; font-size:21px; line-height:1.28; font-weight:800; color:#FFFFFF; letter-spacing:-0.2px;">
+                      {{ titulo }}
+                    </h1>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- ==================== 3. CONTENIDO EN TARJETAS .muni-card SOBRE #F4F6F9 ==================== -->
+          <tr>
+            <td style="background-color:#F4F6F9; padding:24px 24px 20px 24px;">
+
+              <!-- TARJETA PRINCIPAL (.muni-card .muni-card-accent) -->
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#FFFFFF; border-radius:14px; border:1px solid #E2E8F0; border-top:4px solid {{ tema.card_accent }}; border-collapse:separate; margin-bottom:16px;">
+                <tr>
+                  <td style="padding:24px 26px 22px 26px;">
+
+                    {% if saludo %}
+                    <p style="margin:0 0 12px 0; font-size:16px; font-weight:800; color:#6B0F1A; letter-spacing:-0.1px;">
+                      {{ saludo }}
+                    </p>
+                    {% endif %}
+
+                    {% for parrafo in parrafos %}
+                    <p style="margin:0 0 13px 0; font-size:14px; line-height:1.65; color:#334155;">
+                      {{ parrafo }}
+                    </p>
+                    {% endfor %}
+
+                    <!-- Recuadro de aviso estilo .sgr-welcome-role-box -->
+                    {% if resumen_banner %}
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:{{ tema.banner_bg }}; border:1px solid {{ tema.banner_border }}; border-left:4px solid {{ tema.banner_accent }}; border-radius:10px; margin:14px 0 4px 0;">
+                      <tr>
+                        <td style="padding:12px 15px;">
+                          <div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:{{ tema.banner_accent }}; margin-bottom:3px;">
+                            {{ tema.banner_titulo }}
+                          </div>
+                          <div style="font-size:13px; line-height:1.5; color:{{ tema.banner_text }};">
+                            {{ resumen_banner }}
+                          </div>
+                        </td>
+                      </tr>
+                    </table>
+                    {% endif %}
+
+                    <!-- CAJA DE CÓDIGO OTP / MFA (Estilo tarjeta KPI SGR) -->
+                    {% if codigo_destacado %}
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#FAF7F8; border:1px solid #E5D4D7; border-radius:12px; margin:18px 0 6px 0;">
+                      <tr>
+                        <td align="center" style="padding:20px 16px;">
+                          <div style="font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:1.1px; color:#64748B; margin-bottom:10px;">
+                            {{ etiqueta_codigo|default:"Código de Verificación de Un Solo Uso" }}
+                          </div>
+                          <div style="font-family:'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace; font-size:32px; font-weight:800; letter-spacing:9px; color:#6B0F1A; background-color:#FFFFFF; display:inline-block; padding:11px 24px 11px 33px; border-radius:10px; border:1px solid #E2E8F0; border-bottom:3px solid #A51C30;">
+                            {{ codigo_destacado }}
+                          </div>
+                          {% if vigencia_codigo %}
+                          <div style="margin-top:11px;">
+                            <span style="display:inline-block; background-color:#FFFFFF; border:1px solid #E2E8F0; color:#475569; font-size:11.5px; font-weight:600; padding:4px 12px; border-radius:50px;">
+                              {{ vigencia_codigo }}
+                            </span>
+                          </div>
+                          {% endif %}
+                        </td>
+                      </tr>
+                    </table>
+                    {% endif %}
+
+                  </td>
+                </tr>
+              </table>
+
+              <!-- TARJETA SECUNDARIA DE DETALLES (.muni-card + .table-muni) -->
+              {% if detalles %}
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#FFFFFF; border-radius:14px; border:1px solid #E2E8F0; border-collapse:separate; margin-bottom:16px; overflow:hidden;">
+                <tr>
+                  <td style="background-color:#F8FAFC; padding:11px 22px; border-bottom:2px solid #E2E8F0;">
+                    <span style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.8px; color:#6B0F1A;">
+                      {{ titulo_detalles|default:"Resumen de la Operación" }}
+                    </span>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:6px 22px 10px 22px;">
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                      {% for item in detalles %}
+                      <tr>
+                        <td style="padding:9px 0; font-size:13px; color:#64748B; font-weight:600; width:44%; vertical-align:middle; {% if not forloop.last %}border-bottom:1px solid #F1F5F9;{% endif %}">
+                          {{ item.etiqueta }}
+                        </td>
+                        <td style="padding:9px 0; font-size:13.5px; font-weight:700; color:#1E293B; text-align:right; vertical-align:middle; {% if not forloop.last %}border-bottom:1px solid #F1F5F9;{% endif %}">
+                          {% if item.mono %}
+                            <span style="font-family:'SFMono-Regular', Consolas, 'Courier New', monospace; background-color:#FFF5F6; color:#6B0F1A; padding:4px 10px; border-radius:7px; border:1px solid #F1D0D5; font-size:13px; letter-spacing:0.4px;">{{ item.valor }}</span>
+                          {% else %}
+                            {{ item.valor }}
+                          {% endif %}
+                        </td>
+                      </tr>
+                      {% endfor %}
+                    </table>
+                  </td>
+                </tr>
+              </table>
+              {% endif %}
+
+              <!-- BOTÓN PRINCIPAL (.btn-muni) + NOTA DE SEGURIDAD -->
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#FFFFFF; border-radius:14px; border:1px solid #E2E8F0; border-collapse:separate;">
+                <tr>
+                  <td style="padding:20px 26px;">
+                    {% if boton_url %}
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 {% if nota_seguridad %}16px{% else %}0{% endif %} 0;">
+                      <tr>
+                        <td align="center">
+                          <a href="{{ boton_url }}" target="_blank" style="display:inline-block; background-color:#8C1423; background-image:linear-gradient(90deg, #A51C30 0%, #6B0F1A 100%); color:#FFFFFF; text-decoration:none; font-size:14px; font-weight:700; padding:12px 30px; border-radius:10px; letter-spacing:0.2px;">
+                            {{ boton_texto|default:"Ingresar a la Plataforma SGR" }}
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                    {% endif %}
+
+                    {% if nota_seguridad %}
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="{% if boton_url %}border-top:1px solid #F1F5F9;{% endif %}">
+                      <tr>
+                        <td style="{% if boton_url %}padding-top:14px;{% endif %} font-size:12px; line-height:1.6; color:#64748B; text-align:center;">
+                          <strong style="color:#475569;">Seguridad Institucional:</strong> {{ nota_seguridad }}
+                        </td>
+                      </tr>
+                    </table>
+                    {% endif %}
+                  </td>
+                </tr>
+              </table>
+
+            </td>
+          </tr>
+
+          <!-- ==================== 4. PIE INSTITUCIONAL GRANATE OSCURO ==================== -->
+          <tr>
+            <td style="background-color:#4A0810; padding:18px 26px; text-align:center; border-top:2px solid #D4AF37;">
+              <p style="margin:0 0 4px 0; font-size:12px; font-weight:700; color:#FFFFFF;">
+                Ilustre Municipalidad de La Serena &middot; Coordinación de Delegaciones Municipales
+              </p>
+              <p style="margin:0 0 8px 0; font-size:11px; color:#E2C4C9; line-height:1.5;">
+                Mensaje automático generado por el SGR el {{ fecha_envio }}. Por favor, no responda a este correo.
+              </p>
+              <p style="margin:0; font-size:11px; color:#D8B4BA; line-height:1.5;">
+                <a href="{{ url_plataforma }}" style="color:#FDE68A; text-decoration:none; font-weight:700;">Plataforma SGR</a>
+                &nbsp;&middot;&nbsp;
+                <a href="{{ url_privacidad }}" style="color:#FDE68A; text-decoration:none; font-weight:700;">Política de Privacidad</a>
+                <br>
+                <span style="font-size:10.5px; color:#C49AA2;">Resguardado conforme a las Leyes N&deg; 19.628, N&deg; 21.719 y N&deg; 21.663.</span>
+              </p>
+            </td>
+          </tr>
+
+        </table>
+
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
