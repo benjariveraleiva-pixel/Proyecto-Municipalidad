@@ -27,7 +27,10 @@
     <form method="get" class="row g-3">
         <div class="{% if es_vista_personal %}col-md-6{% else %}col-md-4{% endif %}">
             <label class="form-label small fw-bold text-muted mb-1">Trimestre</label>
-            <select name="trimestre" class="form-select form-select-sm" onchange="this.form.submit()">
+            <select name="trimestre" class="form-select form-select-sm"
+                    data-sgr-live-select="true"
+                    data-placeholder="Buscar trimestre..."
+                    onchange="this.form.submit()">
                 {% for t in trimestres %}
                     <option value="{{ t.id }}" {% if trimestre_activo.id == t.id %}selected{% endif %}>{{ t.nombre }} ({{ t.anio }})</option>
                 {% endfor %}
@@ -37,6 +40,8 @@
             <label class="form-label small fw-bold text-muted mb-1">Delegación</label>
             {% if puede_filtrar_delegacion %}
                 <select name="delegacion" class="form-select form-select-sm"
+                        data-sgr-live-select="true"
+                        data-placeholder="Buscar delegación..."
                         onchange="const f = this.form.querySelector('select[name=\'funcionario\']'); if (f) f.value = ''; this.form.submit();">
                     <option value="">Todas las delegaciones</option>
                     {% for delg in delegaciones_lista %}
@@ -50,10 +55,13 @@
         {% if not es_vista_personal %}
         <div class="col-md-4">
             <label class="form-label small fw-bold text-muted mb-1">Funcionario</label>
-            <select name="funcionario" class="form-select form-select-sm" onchange="this.form.submit()">
+            <select name="funcionario" class="form-select form-select-sm"
+                    data-sgr-live-select="true"
+                    data-placeholder="Buscar funcionario por nombre o cargo..."
+                    onchange="this.form.submit()">
                 <option value="">Todos los funcionarios</option>
                 {% for f in funcionarios_lista %}
-                    <option value="{{ f.id }}" {% if filtro_funcionario == f.id|stringformat:"s" %}selected{% endif %}>{{ f.nombre_completo }}</option>
+                    <option value="{{ f.id }}" {% if filtro_funcionario == f.id|stringformat:"s" %}selected{% endif %}>{{ f.nombre_completo }} ({{ f.cargo.nombre }})</option>
                 {% endfor %}
             </select>
         </div>
@@ -103,9 +111,16 @@
     </div>
     <div class="col-lg-5">
         <div class="muni-card h-100" data-tour="kpi-cump-ranking">
-            <h6 class="fw-bold mb-3"><i class="bi bi-traffic-light me-2" style="color: var(--muni-crimson);"></i>Ranking Semáforo (Base 100%)</h6>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h6 class="fw-bold mb-0"><i class="bi bi-traffic-light me-2" style="color: var(--muni-crimson);"></i>Ranking Semáforo (Base 100%)</h6>
+                <div class="input-group input-group-sm" style="max-width: 210px;">
+                    <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" class="form-control" placeholder="Filtrar nombre..." data-sgr-live-list="#listaRankingSemaforo">
+                </div>
+            </div>
+            <div id="listaRankingSemaforo">
             {% for item in semaforo_funcionarios %}
-                <div class="d-flex align-items-center justify-content-between p-2 mb-2 rounded-3 border bg-light bg-opacity-50">
+                <div class="d-flex align-items-center justify-content-between p-2 mb-2 rounded-3 border bg-light bg-opacity-50" data-sgr-live-item>
                     <div>
                         <div class="fw-bold small">{{ item.funcionario.nombre_completo }}</div>
                         <small class="text-muted">{{ item.funcionario.delegacion.nombre }} · {{ item.cantidad_metas }} metas · Pond: {{ item.ponderacion_asignada }}%</small>
@@ -118,15 +133,26 @@
             {% empty %}
                 <p class="text-muted small text-center py-4">No hay funcionarios con metas asignadas.</p>
             {% endfor %}
+            </div>
         </div>
     </div>
 </div>
 
 <!-- Tabla Detallada de Metas -->
 <div class="muni-card" data-tour="kpi-cump-tabla">
-    <h6 class="fw-bold mb-3"><i class="bi bi-table me-2" style="color: var(--muni-crimson);"></i>Desglose Completo de Metas Asignadas</h6>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-table me-2" style="color: var(--muni-crimson);"></i>Desglose Completo de Metas Asignadas</h6>
+        <div class="d-flex align-items-center gap-2">
+            <span id="countTablaCumplimiento" class="badge bg-light text-muted border small"></span>
+            <div class="input-group input-group-sm sgr-live-filter-group">
+                <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                <input type="text" class="form-control" placeholder="Buscar funcionario, delegación o meta..."
+                       data-sgr-live-table="#tablaCumplimientoMetas" data-sgr-live-count="#countTablaCumplimiento">
+            </div>
+        </div>
+    </div>
     <div class="table-responsive">
-        <table class="table-muni">
+        <table class="table-muni" id="tablaCumplimientoMetas">
             <thead>
                 <tr>
                     <th>Funcionario</th>

@@ -9,11 +9,13 @@
             </h4>
             <small class="text-muted">Planificación, seguimiento de fechas clave y responsables por territorio</small>
         </div>
+        {% if request.user.is_superuser or request.user.funcionario.es_admin or request.user.funcionario.es_delegado %}
         <div class="d-flex gap-2">
             <a href="{% url 'hitos_crear' %}" class="btn-muni text-decoration-none" data-tour="hitos-btn-nuevo">
                 <i class="bi bi-plus-circle-fill me-1"></i>Programar Nuevo Hito
             </a>
         </div>
+        {% endif %}
     </div>
 </div>
 
@@ -45,7 +47,7 @@
                     <th>Vigencia</th>
                     <th>Responsables</th>
                     <th>Estado</th>
-                    <th>Acción</th>
+                    {% if request.user.is_superuser or request.user.funcionario.es_admin %}<th>Acción</th>{% endif %}
                 </tr>
             </thead>
             <tbody id="cuerpoTablaHitos">
@@ -77,15 +79,17 @@
                                 {{ h.get_estado_display }}
                             </span>
                         </td>
+                        {% if request.user.is_superuser or request.user.funcionario.es_admin %}
                         <td>
                             <a href="{% url 'hitos_editar' h.id %}" class="btn btn-sm btn-outline-secondary">
                                 <i class="bi bi-pencil-square"></i> Editar
                             </a>
                         </td>
+                        {% endif %}
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="8" class="text-center text-muted py-4">
+                        <td colspan="{% if request.user.is_superuser or request.user.funcionario.es_admin %}8{% else %}7{% endif %}" class="text-center text-muted py-4">
                             No hay hitos programados registrados. Haga clic en "Programar Nuevo Hito" para comenzar.
                         </td>
                     </tr>

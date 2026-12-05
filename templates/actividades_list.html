@@ -7,9 +7,15 @@
             <h4 class="fw-bold mb-0" style="color: var(--muni-granate);"><i class="bi bi-list-check me-2"></i>Registro de Actividades y Evidencias</h4>
             <small class="text-muted">Ingrese sus gestiones diarias, seleccione si proviene de un Vecino o una Junta de Vecinos y adjunte la evidencia</small>
         </div>
+        {% if tiene_metas_propias %}
         <button class="btn-muni" data-tour="act-btn-nueva" data-bs-toggle="collapse" data-bs-target="#collapseNuevaActividad">
             <i class="bi bi-plus-circle-fill"></i> Registrar Nueva Actividad
         </button>
+        {% else %}
+        <span class="badge bg-light text-secondary border py-2 px-3" title="No posee metas asignadas activas en este trimestre">
+            <i class="bi bi-info-circle me-1"></i>Sin metas propias asignadas (Solo consulta)
+        </span>
+        {% endif %}
     </div>
 
     <div class="collapse {% if form.errors %}show{% endif %} mt-3 pt-3 border-top" id="collapseNuevaActividad">
@@ -125,138 +131,220 @@
     </div>
 </div>
 
-<!-- Listado de Actividades y Carga de Evidencias -->
+<!-- Listado de Actividades y Carga de Evidencias (Diseño Tarjetas Institucionales sin Distorsión) -->
 <div class="muni-card animate-fade-up delay-1">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h6 class="fw-bold mb-0">Historial de Actividades y Estado de Revisión</h6>
-        <form method="get" class="d-flex flex-wrap gap-2" data-tour="act-filtros">
-            <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" style="width: 220px;" placeholder="Buscar código, solicitante...">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-3 border-bottom">
+        <div>
+            <h6 class="fw-bold mb-0" style="color: var(--muni-granate);">
+                <i class="bi bi-card-checklist me-2"></i>Historial de Actividades y Estado de Revisión
+            </h6>
+            <small class="text-muted">Filtre en vivo por funcionario, meta, solicitante o código y actualice etapas (1 a 4) o evidencias</small>
+        </div>
+        <form method="get" class="d-flex flex-wrap align-items-center gap-2" data-tour="act-filtros">
+            <span id="countActividadesVivo" class="badge bg-light text-muted border small"></span>
+            <div class="input-group input-group-sm" style="width: 270px;">
+                <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                <input type="text" name="q" value="{{ q }}" id="buscadorActividadesVivo"
+                       class="form-control form-control-sm"
+                       placeholder="Buscar funcionario, meta, código..."
+                       data-sgr-live-list="#listaTarjetasActividades"
+                       data-sgr-live-count="#countActividadesVivo"
+                       data-sgr-live-unit="actividad">
+            </div>
             <select name="estado" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
                 <option value="">Todos los estados de verificación</option>
                 {% for cod, label in estados_verificacion %}
                     <option value="{{ cod }}" {% if estado_filtro == cod %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}
             </select>
-            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-search"></i></button>
+            <button type="submit" class="btn btn-sm btn-outline-secondary" title="Buscar en servidor"><i class="bi bi-search"></i></button>
+            {% if q or estado_filtro %}
+                <a href="{% url 'actividades_list' %}" class="btn btn-sm btn-outline-danger">Limpiar</a>
+            {% endif %}
         </form>
     </div>
 
-    <div class="table-responsive" data-tour="act-listado">
-        <table class="table-muni">
-            <thead>
-                <tr>
-                    <th>Código / Fecha</th>
-                    <th>Funcionario / Meta</th>
-                    <th>Actividad y Solicitante</th>
-                    <th>Seguimiento / Evidencias</th>
-                    <th>Estado Verificación</th>
-                    <th>Acciones / Subir Evidencia</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for act in actividades %}
-                <tr>
-                    <td>
-                        <div class="fw-bold">{{ act.codigo }}</div>
-                        <small class="text-muted">{{ act.fecha_actividad|date:"d/m/Y" }}</small>
-                    </td>
-                    <td>
-                        <div class="fw-semibold">{{ act.funcionario_autor.nombre_completo }}</div>
-                        <small class="text-muted">{{ act.meta_asignada.meta.nombre }}</small>
-                        {% if act.hito %}
-                            <div class="mt-1">
-                                <span class="badge bg-light text-dark border">
-                                    <i class="bi bi-flag-fill text-danger me-1"></i>{{ act.hito.codigo }} · {{ act.hito.nombre }}
-                                </span>
-                            </div>
+    <div id="listaTarjetasActividades" class="d-flex flex-column gap-3" data-tour="act-listado">
+        {% for act in actividades %}
+        <div class="sgr-act-card {% if act.estado_verificacion == 'APROBADA_PONDERA' %}estado-aprobada{% elif act.estado_verificacion == 'APROBADA_NO_PONDERA' %}estado-no-pondera{% elif act.estado_verificacion == 'SOLICITUD_ANTECEDENTES' %}estado-antecedentes{% elif act.estado_verificacion == 'RECHAZADA' or act.estado_verificacion == 'ANULADA' %}estado-rechazada{% else %}estado-pendiente{% endif %}"
+             data-sgr-live-item
+             data-sgr-search="{{ act.codigo }} {{ act.funcionario_autor.nombre_completo }} {{ act.meta_asignada.meta.codigo }} {{ act.meta_asignada.meta.nombre }} {{ act.tipo_actividad }} {{ act.descripcion }} {{ act.solicitante_nombre }} {{ act.solicitante_rut }} {{ act.territorio.nombre }} {% if act.hito %}{{ act.hito.codigo }} {{ act.hito.nombre }}{% endif %}">
+
+            <!-- Cabecera limpia de la actividad -->
+            <div class="sgr-act-header">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="sgr-act-code">{{ act.codigo }}</span>
+                    <span class="text-muted small"><i class="bi bi-calendar3 me-1"></i>{{ act.fecha_actividad|date:"d/m/Y" }}</span>
+
+                    <span class="badge {% if act.etapa_seguimiento == 5 %}bg-success{% elif act.etapa_seguimiento >= 3 %}bg-primary{% else %}bg-secondary{% endif %}">
+                        Etapa {{ act.etapa_seguimiento }}/5 · {{ act.get_etapa_seguimiento_display }}
+                    </span>
+
+                    {% if act.estado_verificacion == 'APROBADA_PONDERA' %}
+                        <span class="badge-estado estado-realizado"><i class="bi bi-check-circle-fill me-1"></i>Aprobada y Pondera</span>
+                    {% elif act.estado_verificacion == 'APROBADA_NO_PONDERA' %}
+                        <span class="badge bg-info text-dark">Aprobada (No Pondera)</span>
+                    {% elif act.estado_verificacion == 'SOLICITUD_ANTECEDENTES' %}
+                        <span class="badge-estado estado-proceso"><i class="bi bi-exclamation-triangle-fill me-1"></i>Solicita Antecedentes</span>
+                    {% elif act.estado_verificacion == 'RECHAZADA' %}
+                        <span class="badge-estado estado-pendiente">Rechazada</span>
+                    {% elif act.estado_verificacion == 'ANULADA' %}
+                        <span class="badge bg-dark">Anulada</span>
+                    {% else %}
+                        <span class="badge bg-secondary">Pendiente Revisión</span>
+                    {% endif %}
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    <a href="{% url 'seguimiento_detalle' act.id %}" class="btn btn-sm btn-outline-danger py-1 px-2 fw-semibold">
+                        <i class="bi bi-diagram-3-fill me-1"></i>Seguimiento
+                    </a>
+                    {% if not act.bloqueada_edicion %}
+                        {% if request.user.is_superuser or request.user.funcionario.es_admin %}
+                        <a href="{% url 'actividad_editar' act.id %}" class="btn btn-sm btn-outline-secondary py-1 px-2">
+                            <i class="bi bi-pencil-square me-1"></i>Editar
+                        </a>
                         {% endif %}
-                    </td>
-                    <td>
-                        <div class="fw-semibold">{{ act.tipo_actividad }}</div>
-                        <small class="d-block text-muted">{{ act.descripcion|truncatechars:100 }}</small>
-                        <div class="mt-1">
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Cuerpo en 2 columnas equilibradas: Izquierda (Info + Evidencias) | Derecha (Etapa 1-4 y Carga) -->
+            <div class="row g-3 align-items-stretch">
+                <div class="col-lg-7 d-flex flex-column justify-content-between">
+                    <div>
+                        <h6 class="fw-bold text-dark mb-1">{{ act.tipo_actividad }}</h6>
+                        <p class="text-muted small mb-2" style="line-height: 1.5;">{{ act.descripcion }}</p>
+
+                        <!-- Metadatos en chips claros (sin compresión vertical) -->
+                        <div class="sgr-act-meta-grid">
+                            <span class="sgr-act-chip">
+                                <i class="bi bi-person-badge-fill"></i>
+                                <strong>{{ act.funcionario_autor.nombre_completo }}</strong>
+                            </span>
+                            <span class="sgr-act-chip">
+                                <i class="bi bi-bullseye"></i>
+                                <span><strong>{{ act.meta_asignada.meta.codigo }}:</strong> {{ act.meta_asignada.meta.nombre }}</span>
+                            </span>
                             {% if act.tipo_solicitante == 'JUNTA' or act.junta_solicitante %}
-                                <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">
-                                    <i class="bi bi-houses-fill me-1"></i>JJVV: {{ act.junta_solicitante.nombre|default:act.solicitante_nombre }}
+                                <span class="sgr-act-chip chip-jjvv">
+                                    <i class="bi bi-houses-fill"></i>
+                                    JJVV: {{ act.junta_solicitante.nombre|default:act.solicitante_nombre }} · {{ act.territorio.nombre }}
                                 </span>
                             {% else %}
-                                <small class="text-secondary"><i class="bi bi-person me-1"></i>{{ act.solicitante_nombre }}</small>
+                                <span class="sgr-act-chip">
+                                    <i class="bi bi-person-fill"></i>
+                                    {{ act.solicitante_nombre }} · {{ act.territorio.nombre }}
+                                </span>
                             {% endif %}
-                            <small class="text-muted">({{ act.territorio.nombre }})</small>
+                            {% if act.hito %}
+                                <span class="sgr-act-chip chip-hito">
+                                    <i class="bi bi-flag-fill"></i>
+                                    {{ act.hito.codigo }} · {{ act.hito.nombre }}
+                                </span>
+                            {% endif %}
                         </div>
-                    </td>
-                    <td>
-                        <div class="mb-2">
-                            <span class="badge {% if act.etapa_seguimiento == 5 %}bg-success{% elif act.etapa_seguimiento >= 3 %}bg-primary{% else %}bg-secondary{% endif %}">
-                                Etapa {{ act.etapa_seguimiento }}/5
-                            </span>
-                            <small class="d-block text-muted" style="font-size: 0.72rem;">{{ act.get_etapa_seguimiento_display }}</small>
+                    </div>
+
+                    <div class="mt-3 pt-2 border-top">
+                        <!-- Evidencias adjuntas con botón SHA-256 -->
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="small fw-bold text-muted"><i class="bi bi-paperclip me-1"></i>Evidencias:</span>
+                            {% for ev in act.evidencias.all %}
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <a href="{% url 'descargar_evidencia_segura' ev.id %}" target="_blank"
+                                       class="btn btn-light border text-dark py-0 px-2" style="font-size: 0.75rem;">
+                                        <i class="bi bi-file-earmark-arrow-down-fill text-danger me-1"></i>{{ ev.codigo }}
+                                        <span class="text-muted">({{ ev.etapa|lower }})</span>
+                                    </a>
+                                    <button type="button" class="btn btn-outline-dark py-0 px-1" style="font-size: 0.72rem;"
+                                            title="Verificar integridad SHA-256"
+                                            onclick="verificarIntegridadSGR('{% url 'verificar_integridad_documento' 'evidencia' ev.id %}')">
+                                        <i class="bi bi-fingerprint"></i>
+                                    </button>
+                                </div>
+                            {% empty %}
+                                <span class="badge bg-warning text-dark">Sin evidencia adjunta</span>
+                            {% endfor %}
                         </div>
-                        {% for ev in act.evidencias.all %}
-                            <div class="mb-1">
-                                <a href="{% url 'descargar_evidencia_segura' ev.id %}" target="_blank" class="badge bg-light text-dark border text-decoration-none">
-                                    <i class="bi bi-file-earmark-arrow-down-fill text-danger me-1"></i>{{ ev.codigo }}
-                                    <span class="text-muted">({{ ev.etapa|lower }})</span>
-                                </a>
-                            </div>
-                        {% empty %}
-                            <span class="badge bg-warning text-dark">Sin evidencia</span>
-                        {% endfor %}
-                    </td>
-                    <td>
-                        {% if act.estado_verificacion == 'APROBADA_PONDERA' %}
-                            <span class="badge-estado estado-realizado"><i class="bi bi-check-circle-fill me-1"></i>Aprobada y Pondera</span>
-                        {% elif act.estado_verificacion == 'APROBADA_NO_PONDERA' %}
-                            <span class="badge bg-info text-dark">Aprobada (No Pondera)</span>
-                        {% elif act.estado_verificacion == 'SOLICITUD_ANTECEDENTES' %}
-                            <span class="badge-estado estado-proceso"><i class="bi bi-exclamation-triangle-fill me-1"></i>Solicita Antecedentes</span>
-                        {% elif act.estado_verificacion == 'RECHAZADA' %}
-                            <span class="badge-estado estado-pendiente">Rechazada</span>
-                        {% else %}
-                            <span class="badge bg-secondary">Pendiente Revisión</span>
-                        {% endif %}
 
                         {% if act.observacion_verificador %}
-                            <div class="small text-muted mt-1"><strong>Obs Verificador:</strong> {{ act.observacion_verificador }}</div>
+                            <div class="alert alert-light border mt-2 mb-0 py-1 px-2 small">
+                                <strong style="color: var(--muni-granate);"><i class="bi bi-chat-left-quote me-1"></i>Obs. Verificador:</strong>
+                                {{ act.observacion_verificador }}
+                            </div>
                         {% endif %}
-                    </td>
-                    <td style="min-width: 220px;">
-                        <div class="d-flex gap-1 mb-2">
-                            <a href="{% url 'seguimiento_detalle' act.id %}" class="btn btn-sm btn-outline-danger py-0 px-2 fw-semibold">
-                                <i class="bi bi-diagram-3-fill me-1"></i>Seguimiento
-                            </a>
-                            {% if not act.bloqueada_edicion %}
-                                <a href="{% url 'actividad_editar' act.id %}" class="btn btn-sm btn-outline-secondary py-0 px-2">
-                                    <i class="bi bi-pencil-square me-1"></i>Editar
-                                </a>
-                            {% endif %}
-                        </div>
+                    </div>
+                </div>
 
-                        {% if act.bloqueada_edicion %}
-                            <span class="text-muted small"><i class="bi bi-lock-fill"></i> Registro Aprobado y Bloqueado</span>
-                        {% else %}
-                            <form method="post" action="{% url 'adjuntar_evidencia' act.id %}" enctype="multipart/form-data" class="d-flex flex-column gap-1">
+                <!-- Panel Derecho: Etapa de Seguimiento (1 a 4) y Subida de Evidencia -->
+                <div class="col-lg-5">
+                    {% if act.bloqueada_edicion %}
+                        <div class="sgr-act-locked-box">
+                            <i class="bi bi-shield-lock-fill fs-4"></i>
+                            <div>
+                                <div class="fw-bold small">Registro Aprobado y Bloqueado</div>
+                                <div style="font-size: 0.76rem;">La actividad fue dictaminada y cerrada en Etapa 5; ya no admite cambios ni nuevas cargas.</div>
+                            </div>
+                        </div>
+                    {% elif not act.puede_trabajar_actual %}
+                        <div class="p-3 rounded-3 border bg-light h-100 d-flex align-items-center gap-3 text-secondary">
+                            <i class="bi bi-person-lock fs-4 text-muted"></i>
+                            <div>
+                                <div class="fw-bold small text-dark">Asignada a {{ act.responsable_trabajo_nombre }}</div>
+                                <div style="font-size: 0.76rem;">Solo el funcionario asignado a este trabajo puede subir evidencias o cambiar su etapa de seguimiento (1 a 4).</div>
+                            </div>
+                        </div>
+                    {% else %}
+                        <div class="sgr-act-upload-box">
+                            <div class="small fw-bold mb-2" style="color: var(--muni-granate); font-size: 0.76rem; letter-spacing: 0.3px;">
+                                <i class="bi bi-sliders me-1"></i>ACTUALIZAR ETAPA (1 A 4) / SUBIR EVIDENCIA
+                            </div>
+                            <form method="post" action="{% url 'adjuntar_evidencia' act.id %}" enctype="multipart/form-data" class="sgr-form-evidencia-etapa">
                                 {% csrf_token %}
                                 <input type="hidden" name="tipo_archivo" value="Fotografía / Documento">
-                                <select name="etapa" class="form-select form-select-sm">
-                                    <option value="PROBLEMA" {% if act.etapa_seguimiento < 3 %}selected{% endif %}>Evidencia Problema (Antes)</option>
-                                    <option value="TERMINADO" {% if act.etapa_seguimiento >= 3 %}selected{% endif %}>Evidencia Terminada (Después)</option>
-                                    <option value="GENERAL">Respaldo General</option>
-                                </select>
-                                <input type="file" name="archivo" class="form-control form-control-sm" required>
-                                <div class="d-flex gap-1">
-                                    <input type="text" name="observacion" class="form-control form-control-sm" placeholder="Comentario...">
-                                    <button type="submit" class="btn btn-sm text-white" style="background: var(--muni-crimson);">Subir</button>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-sm-6">
+                                        <label class="form-label mb-1 text-muted" style="font-size: 0.7rem; font-weight: 700;">Etapa de Seguimiento</label>
+                                        <select name="etapa_seguimiento" class="form-select form-select-sm fw-semibold sgr-select-etapa-seg"
+                                                style="border-color: rgba(165, 28, 48, 0.35); color: var(--muni-granate);"
+                                                title="Seleccione etapa 1 a 4 (Etapa 5 es exclusiva de verificación)">
+                                            <option value="1" {% if act.etapa_seguimiento == 1 %}selected{% endif %}>Etapa 1 · Entrada</option>
+                                            <option value="2" {% if act.etapa_seguimiento == 2 %}selected{% endif %}>Etapa 2 · Evid. Problema</option>
+                                            <option value="3" {% if act.etapa_seguimiento == 3 %}selected{% endif %}>Etapa 3 · Proceso</option>
+                                            <option value="4" {% if act.etapa_seguimiento == 4 %}selected{% endif %}>Etapa 4 · Evid. Terminada</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label mb-1 text-muted" style="font-size: 0.7rem; font-weight: 700;">Tipo de Respaldo</label>
+                                        <select name="etapa" class="form-select form-select-sm sgr-select-tipo-ev" title="Tipo de evidencia adjunta">
+                                            <option value="PROBLEMA" {% if act.etapa_seguimiento <= 2 %}selected{% endif %}>Problema (Antes)</option>
+                                            <option value="GENERAL" {% if act.etapa_seguimiento == 3 %}selected{% endif %}>Respaldo General</option>
+                                            <option value="TERMINADO" {% if act.etapa_seguimiento >= 4 %}selected{% endif %}>Terminada (Después)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="mb-2">
+                                    <input type="file" name="archivo" class="form-control form-control-sm" title="Opcional si solo actualiza la etapa">
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <input type="text" name="observacion" class="form-control form-control-sm" placeholder="Comentario u observación...">
+                                    <button type="submit" class="btn btn-sm text-white fw-semibold px-3 text-nowrap" style="background: var(--muni-crimson);">
+                                        <i class="bi bi-check2-circle me-1"></i>Guardar
+                                    </button>
                                 </div>
                             </form>
-                        {% endif %}
-                    </td>
-                </tr>
-                {% empty %}
-                <tr><td colspan="6" class="text-center py-4 text-muted">No hay actividades registradas.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="text-center py-5 text-muted border rounded-3 bg-light">
+            <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+            No hay actividades registradas para los filtros seleccionados.
+        </div>
+        {% endfor %}
     </div>
 </div>
 
@@ -432,15 +520,24 @@ document.addEventListener('DOMContentLoaded', function() {
         if (inputTelefono) inputTelefono.value = '';
     }
 
-    function renderizarLista(filtroTexto) {
+    const VECINOS_PAGE_SIZE = 6;
+    let limiteVecinos = VECINOS_PAGE_SIZE;
+
+    function renderizarLista(filtroTexto, mantenerLimite) {
+        if (!mantenerLimite) {
+            limiteVecinos = VECINOS_PAGE_SIZE;
+        }
         const qNorm = normalizarRut(filtroTexto);
+        const qNombre = (filtroTexto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
         let filtrados = vecinosLista;
 
-        if (qNorm.length > 0) {
-            filtrados = vecinosLista.filter(v => normalizarRut(v.rut).startsWith(qNorm));
-            if (filtrados.length === 0) {
-                filtrados = vecinosLista.filter(v => normalizarRut(v.rut).includes(qNorm));
-            }
+        if (qNorm.length > 0 || qNombre.length > 0) {
+            filtrados = vecinosLista.filter(v => {
+                const rutOk = qNorm.length > 0 && normalizarRut(v.rut).includes(qNorm);
+                const nomNorm = (v.nombre || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                const nomOk = qNombre.length > 0 && nomNorm.includes(qNombre);
+                return rutOk || nomOk;
+            });
         }
 
         listaDropdown.innerHTML = '';
@@ -448,23 +545,32 @@ document.addEventListener('DOMContentLoaded', function() {
         if (filtrados.length === 0) {
             const vacio = document.createElement('div');
             vacio.className = 'list-group-item py-2 px-3 small text-muted';
-            vacio.innerHTML = `
-                <div class="mb-1">No se encontró ningún vecino con ese RUT.</div>
-                <button type="button" class="btn btn-sm py-0 px-2 text-white fw-semibold" style="background: var(--muni-crimson);" id="btnCrearDesdeNoEncontrado">
-                    <i class="bi bi-person-plus-fill me-1"></i>Registrar este vecino ahora
-                </button>
-            `;
-            listaDropdown.appendChild(vacio);
+            if (modalEl) {
+                vacio.innerHTML = `
+                    <div class="mb-1">No se encontró ningún vecino con ese RUT o nombre.</div>
+                    <button type="button" class="btn btn-sm py-0 px-2 text-white fw-semibold" style="background: var(--muni-crimson);" id="btnCrearDesdeNoEncontrado">
+                        <i class="bi bi-person-plus-fill me-1"></i>Registrar este vecino ahora
+                    </button>
+                `;
+                listaDropdown.appendChild(vacio);
 
-            const btnRapido = vacio.querySelector('#btnCrearDesdeNoEncontrado');
-            btnRapido.addEventListener('click', function() {
-                listaDropdown.classList.add('d-none');
-                modalRut.value = inputBuscarRut.value.trim();
-                const modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
-                modalInstance.show();
-            });
+                const btnRapido = vacio.querySelector('#btnCrearDesdeNoEncontrado');
+                btnRapido.addEventListener('click', function() {
+                    listaDropdown.classList.add('d-none');
+                    modalRut.value = inputBuscarRut.value.trim();
+                    const modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+                    modalInstance.show();
+                });
+            } else {
+                vacio.innerHTML = `
+                    <div class="mb-0">No se encontró ningún vecino registrado con ese RUT o nombre.</div>
+                    <small class="text-muted">Solo el Administrador puede incorporar nuevos vecinos al directorio.</small>
+                `;
+                listaDropdown.appendChild(vacio);
+            }
         } else {
-            filtrados.forEach(v => {
+            const visibles = filtrados.slice(0, limiteVecinos);
+            visibles.forEach(v => {
                 const item = document.createElement('button');
                 item.type = 'button';
                 item.className = 'list-group-item list-group-item-action py-2 px-3 small text-start';
@@ -479,6 +585,26 @@ document.addEventListener('DOMContentLoaded', function() {
                 item.addEventListener('click', () => seleccionarVecino(v));
                 listaDropdown.appendChild(item);
             });
+
+            if (filtrados.length > visibles.length) {
+                const restantes = filtrados.length - visibles.length;
+                const sigLote = Math.min(VECINOS_PAGE_SIZE, restantes);
+                const masWrap = document.createElement('div');
+                masWrap.className = 'list-group-item p-2 bg-light';
+                const btnMas = document.createElement('button');
+                btnMas.type = 'button';
+                btnMas.className = 'sgr-ls-more-btn';
+                btnMas.innerHTML = `<i class="bi bi-plus-circle"></i> Cargar ${sigLote} más (quedan ${restantes})`;
+                btnMas.addEventListener('click', function(ev) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    limiteVecinos += VECINOS_PAGE_SIZE;
+                    renderizarLista(filtroTexto, true);
+                    inputBuscarRut.focus();
+                });
+                masWrap.appendChild(btnMas);
+                listaDropdown.appendChild(masWrap);
+            }
         }
 
         listaDropdown.classList.remove('d-none');
@@ -526,15 +652,17 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    modalEl.addEventListener('show.bs.modal', function() {
-        alertaError.classList.add('d-none');
-        alertaError.textContent = '';
-        if (selectTerritorioMain && selectTerritorioMain.value) {
-            modalTerritorio.value = selectTerritorioMain.value;
-        }
-    });
+    if (modalEl) {
+        modalEl.addEventListener('show.bs.modal', function() {
+            alertaError.classList.add('d-none');
+            alertaError.textContent = '';
+            if (selectTerritorioMain && selectTerritorioMain.value) {
+                modalTerritorio.value = selectTerritorioMain.value;
+            }
+        });
+    }
 
-    formRapido.addEventListener('submit', async function(e) {
+    if (formRapido) formRapido.addEventListener('submit', async function(e) {
         e.preventDefault();
         alertaError.classList.add('d-none');
         btnGuardarRapido.disabled = true;
@@ -574,6 +702,33 @@ document.addEventListener('DOMContentLoaded', function() {
         } finally {
             btnGuardarRapido.disabled = false;
         }
+    });
+
+    // Buscador en vivo (máx. 6 + Cargar más) en los selectores del formulario de nueva actividad
+    if (window.SGRLiveSelect) {
+        window.SGRLiveSelect.init(document.getElementById('id_meta_asignada'), { placeholder: 'Buscar meta por nombre o funcionario...' });
+        window.SGRLiveSelect.init(document.getElementById('id_hito'), { placeholder: 'Buscar hito programado...' });
+        window.SGRLiveSelect.init(document.getElementById('id_territorio'), { placeholder: 'Buscar territorio...' });
+        window.SGRLiveSelect.init(document.getElementById('id_junta_solicitante'), { placeholder: 'Buscar Junta de Vecinos...' });
+        window.SGRLiveSelect.init(document.getElementById('id_responsable_tubo'), { placeholder: 'Buscar responsable por nombre...' });
+    }
+
+    // Sincronizar tipo de evidencia sugerido al cambiar la etapa de seguimiento (1 a 4)
+    document.querySelectorAll('.sgr-form-evidencia-etapa').forEach(function(formEv) {
+        const selEtapaSeg = formEv.querySelector('.sgr-select-etapa-seg');
+        const selTipoEv = formEv.querySelector('.sgr-select-tipo-ev');
+        if (!selEtapaSeg || !selTipoEv) return;
+
+        selEtapaSeg.addEventListener('change', function() {
+            const val = parseInt(this.value, 10);
+            if (val === 1 || val === 2) {
+                selTipoEv.value = 'PROBLEMA';
+            } else if (val === 3) {
+                selTipoEv.value = 'GENERAL';
+            } else if (val === 4) {
+                selTipoEv.value = 'TERMINADO';
+            }
+        });
     });
 });
 </script>

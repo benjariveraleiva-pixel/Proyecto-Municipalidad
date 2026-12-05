@@ -7,9 +7,15 @@
             <h4 class="fw-bold mb-0" style="color: var(--muni-granate);"><i class="bi bi-kanban-fill me-2"></i>Tubo de Gestión de Compromisos</h4>
             <small class="text-muted">Seguimiento colectivo de solicitudes, reasignación de responsables y transiciones de estado por delegación</small>
         </div>
+        {% if not es_solo_verificador and tiene_metas_propias %}
         <button class="btn-muni" data-tour="tubo-btn-nuevo" data-bs-toggle="collapse" data-bs-target="#collapseNuevoCompromiso">
             <i class="bi bi-plus-circle-fill"></i> Ingresar Nuevo Compromiso
         </button>
+        {% else %}
+        <span class="badge bg-light text-secondary border py-2 px-3">
+            <i class="bi bi-eye-fill me-1"></i>{% if es_solo_verificador %}Solo Consulta (Verificador){% else %}Sin metas propias asignadas{% endif %}
+        </span>
+        {% endif %}
     </div>
 
     <div class="collapse {% if form.errors %}show{% endif %} mt-3 pt-3 border-top" id="collapseNuevoCompromiso">
@@ -112,27 +118,61 @@
                                 <span class="badge bg-dark">{{ c.get_estado_tubo_display }}</span>
                             {% endif %}
                         </td>
-                        <td style="min-width: 390px;">
+                        <td style="min-width: 330px;">
                             {% if c.estado_verificacion == 'APROBADA_PONDERA' and c.estado_tubo == 'CERRADO' %}
                                 <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 py-2 px-3">
                                     <i class="bi bi-lock-fill me-1"></i>Validado, Ponderado y Cerrado{% if c.fecha_cierre %} ({{ c.fecha_cierre|date:"d/m/Y" }}){% endif %}
                                 </span>
-                            {% else %}
-                                <form method="post" action="{% url 'cambiar_estado_compromiso' c.id %}" class="d-flex flex-wrap gap-1">
+                            {% elif c.responsable_tubo_id == func_actual_id %}
+                                <form method="post" action="{% url 'cambiar_estado_compromiso' c.id %}" class="sgr-tubo-inline-form">
                                     {% csrf_token %}
-                                    <select name="nuevo_estado" class="form-select form-select-sm" style="width: 120px;" title="Estado">
+                                    <select name="nuevo_estado" class="form-select form-select-sm" title="Estado del Tubo">
                                         {% for cod, label in estados_tubo %}
                                             <option value="{{ cod }}" {% if c.estado_tubo == cod %}selected{% endif %}>{{ label }}</option>
                                         {% endfor %}
                                     </select>
-                                    <select name="nuevo_responsable" class="form-select form-select-sm" style="width: 140px;" title="Responsable">
+                                    {% if puede_reasignar_tubo %}
+                                    <select name="nuevo_responsable" class="form-select form-select-sm"
+                                            data-sgr-live-select="true"
+                                            data-placeholder="Buscar responsable..."
+                                            title="Reasignar responsable">
                                         {% for f in funcionarios_tubo %}
                                             <option value="{{ f.id }}" {% if c.responsable_tubo_id == f.id %}selected{% endif %}>{{ f.nombre_completo }}</option>
                                         {% endfor %}
                                     </select>
-                                    <input type="text" name="observacion" class="form-control form-control-sm" placeholder="Motivo / Avance..." style="width: 130px;" required>
-                                    <button type="submit" class="btn btn-sm btn-danger" style="background: var(--muni-crimson);">OK</button>
+                                    {% else %}
+                                    <span class="badge bg-light text-dark border d-flex align-items-center justify-content-center px-2" style="font-size: 0.74rem;">
+                                        <i class="bi bi-person-check-fill text-success me-1"></i>Asignado a ti
+                                    </span>
+                                    {% endif %}
+                                    <div class="sgr-tubo-inline-bottom">
+                                        <input type="text" name="observacion" class="form-control form-control-sm" placeholder="Motivo / Avance..." required>
+                                        <button type="submit" class="btn btn-sm text-white fw-semibold px-3" style="background: var(--muni-crimson);">OK</button>
+                                    </div>
                                 </form>
+                            {% elif puede_reasignar_tubo %}
+                                <form method="post" action="{% url 'cambiar_estado_compromiso' c.id %}" class="d-flex flex-column gap-1">
+                                    {% csrf_token %}
+                                    <small class="text-muted" style="font-size: 0.7rem;">
+                                        <i class="bi bi-arrow-left-right me-1" style="color: var(--muni-crimson);"></i>Solo reasignación (estado exclusivo de {{ c.responsable_tubo.nombre_completo }})
+                                    </small>
+                                    <select name="nuevo_responsable" class="form-select form-select-sm"
+                                            data-sgr-live-select="true"
+                                            data-placeholder="Reasignar a otro funcionario..."
+                                            title="Reasignar responsable">
+                                        {% for f in funcionarios_tubo %}
+                                            <option value="{{ f.id }}" {% if c.responsable_tubo_id == f.id %}selected{% endif %}>{{ f.nombre_completo }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <div class="d-flex gap-1">
+                                        <input type="text" name="observacion" class="form-control form-control-sm" placeholder="Motivo de reasignación..." required>
+                                        <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold text-nowrap">Reasignar</button>
+                                    </div>
+                                </form>
+                            {% else %}
+                                <span class="badge bg-light text-secondary border py-2 px-3">
+                                    <i class="bi bi-person-lock me-1"></i>Asignado a {{ c.responsable_tubo.nombre_completo }} · Solo lectura
+                                </span>
                             {% endif %}
                         </td>
                     </tr>
@@ -211,6 +251,14 @@
             filaVacia.style.display = (visibles === 0 && filas.length > 0) ? "" : "none";
         }
     }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        if (window.SGRLiveSelect) {
+            window.SGRLiveSelect.init(document.getElementById('id_meta_asignada'), { placeholder: 'Buscar meta asignada...' });
+            window.SGRLiveSelect.init(document.getElementById('id_territorio'), { placeholder: 'Buscar territorio...' });
+            window.SGRLiveSelect.init(document.getElementById('id_responsable_tubo'), { placeholder: 'Buscar responsable...' });
+        }
+    });
 
     function limpiarBuscadorTubo() {
         var input = document.getElementById("buscadorTubo");

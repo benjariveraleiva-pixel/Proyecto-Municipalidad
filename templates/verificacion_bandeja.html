@@ -39,7 +39,10 @@
         </div>
 
         <form method="get" class="d-flex gap-2" data-tour="verif-filtros">
-            <select name="funcionario" class="form-select form-select-sm" onchange="this.form.submit()">
+            <select name="funcionario" class="form-select form-select-sm"
+                    data-sgr-live-select="true"
+                    data-placeholder="Buscar funcionario..."
+                    onchange="this.form.submit()">
                 <option value="">Todos los funcionarios</option>
                 {% for f in funcionarios %}
                     <option value="{{ f.id }}" {% if funcionario_filtro == f.id|stringformat:"s" %}selected{% endif %}>{{ f.nombre_completo }}</option>

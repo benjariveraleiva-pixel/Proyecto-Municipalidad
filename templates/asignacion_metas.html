@@ -59,12 +59,29 @@
     <!-- Control de Ponderaciones por Funcionario -->
     <div class="col-lg-8 animate-fade-up delay-1">
         <div class="muni-card" data-tour="metas-resumen">
-            <h5 class="fw-bold mb-3" style="color: var(--muni-granate);">
-                Estado de Ponderaciones Asignadas · {{ trimestre_activo.nombre }}
-            </h5>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
+                <div>
+                    <h5 class="fw-bold mb-0" style="color: var(--muni-granate);">
+                        Estado de Ponderaciones Asignadas · {{ trimestre_activo.nombre }}
+                    </h5>
+                    <small class="text-muted">Solo se muestran funcionarios con metas asignadas en este trimestre</small>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span id="countMetasAsignadas" class="badge bg-light text-muted border small"></span>
+                    <div class="input-group input-group-sm sgr-live-filter-group">
+                        <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                        <input type="text" class="form-control"
+                               placeholder="Buscar funcionario o meta por nombre..."
+                               data-sgr-live-list="#listaPonderacionesMetas"
+                               data-sgr-live-count="#countMetasAsignadas"
+                               data-sgr-live-unit="funcionario">
+                    </div>
+                </div>
+            </div>
 
+            <div id="listaPonderacionesMetas">
             {% for item in resumen_funcionarios %}
-                <div class="p-3 mb-3 rounded-3 border bg-light bg-opacity-50">
+                <div class="p-3 mb-3 rounded-3 border bg-light bg-opacity-50" data-sgr-live-item>
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                         <div>
                             <strong class="fs-6">{{ item.funcionario.nombre_completo }}</strong>
@@ -91,7 +108,7 @@
                                     <th>Meta Cuantitativa</th>
                                     <th>Ponderación</th>
                                     <th>Avance Aprobado</th>
-                                    <th>Acciones</th>
+                                    {% if request.user.is_superuser or request.user.funcionario.es_admin %}<th>Acciones</th>{% endif %}
                                 </tr>
                             </thead>
                             <tbody>
@@ -107,6 +124,7 @@
                                         <td><span class="badge bg-light text-dark border">{{ m.cantidad_objetivo }} {{ m.meta.unidad_medida }}</span></td>
                                         <td class="fw-bold" style="color: var(--muni-crimson);">{{ m.ponderacion }}%</td>
                                         <td>{{ m.actividades_aprobadas_count }} / {{ m.cantidad_objetivo }} ({{ m.porcentaje_cumplimiento_aplicable }}%)</td>
+                                        {% if request.user.is_superuser or request.user.funcionario.es_admin %}
                                         <td>
                                             <div class="d-flex gap-1">
                                                 <a href="{% url 'asignacion_meta_editar' m.id %}" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Editar meta asignada">
@@ -121,6 +139,7 @@
                                                 </form>
                                             </div>
                                         </td>
+                                        {% endif %}
                                     </tr>
                                 {% empty %}
                                     <tr><td colspan="6" class="text-muted small text-center">Sin metas asignadas en este trimestre.</td></tr>
@@ -129,8 +148,26 @@
                         </table>
                     </div>
                 </div>
+            {% empty %}
+                <div class="text-center text-muted py-5 border rounded-3 bg-light">
+                    <i class="bi bi-bullseye fs-2 d-block mb-2" style="color: var(--muni-crimson);"></i>
+                    <div class="fw-semibold text-dark">Aún no hay metas asignadas en {{ trimestre_activo.nombre }}</div>
+                    <small>Utilice el formulario izquierdo para asignar la primera meta a un funcionario.</small>
+                </div>
             {% endfor %}
+            </div>
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    if (window.SGRLiveSelect) {
+        window.SGRLiveSelect.init(document.getElementById('id_funcionario'), { placeholder: 'Buscar funcionario por nombre...' });
+        window.SGRLiveSelect.init(document.getElementById('id_meta'), { placeholder: 'Buscar meta por código o nombre...' });
+    }
+});
+</script>
 {% endblock %}

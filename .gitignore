@@ -6,3 +6,11 @@ db.sqlite3
 venv/
 __pycache__/
 .env
+# Protección SGR (no subir a GitHub)
+.env
+*.pem
+*.zip
+venv/
+__pycache__/
+staticfiles/
+media/

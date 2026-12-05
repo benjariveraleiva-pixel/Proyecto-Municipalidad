@@ -106,8 +106,11 @@
 
     function tienePermisoModulo(modulo) {
         const p = CONFIG.permisos || {};
+        // El Superusuario solo accede al Centro de Administración Integral
+        if (p.is_superuser) {
+            return modulo.permiso === 'is_superuser';
+        }
         if (!modulo.permiso) return true;
-        if (p.is_superuser) return true;
         if (modulo.permiso === 'puede_operar_o_verificar') {
             return Boolean(p.puede_operar_flujos || p.puede_verificar);
         }

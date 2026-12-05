@@ -20,39 +20,62 @@ def tour_context(request):
     user = request.user
     func = getattr(user, 'funcionario', None)
 
-    if func:
+    if user.is_superuser:
+        # El Superusuario está aislado exclusivamente al Centro de Administración
+        nombre = user.get_full_name().strip() or user.username
+        rol = 'Superusuario · Panel Admin'
+        cargo = 'Administración Técnica SGR'
+        delegacion = 'Panel Exclusivo de Administración'
+        vistos = (
+            func.tutoriales_vistos
+            if (func and isinstance(func.tutoriales_vistos, dict))
+            else request.session.get('sgr_tutoriales_vistos', {})
+        )
+        if not isinstance(vistos, dict):
+            vistos = {}
+        permisos = {
+            'is_superuser': True,
+            'es_admin': False,
+            'es_solo_funcionario': False,
+            'puede_asignar_metas': False,
+            'puede_operar_flujos': False,
+            'puede_verificar': False,
+            'puede_ver_reportes': False,
+            'puede_gestionar_usuarios': False,
+        }
+    elif func:
         nombre = func.nombre_completo
-        rol = 'Desarrollador / Administrador' if user.is_superuser and not func.roles.exists() else func.etiqueta_roles
+        rol = func.etiqueta_roles
         cargo = func.cargo.nombre
-        delegacion = 'Todas las Delegaciones' if (user.is_superuser or func.es_admin) else func.delegacion.nombre
+        delegacion = 'Todas las Delegaciones' if func.es_admin else func.delegacion.nombre
         vistos = func.tutoriales_vistos if isinstance(func.tutoriales_vistos, dict) else {}
         permisos = {
-            'is_superuser': bool(user.is_superuser),
+            'is_superuser': False,
             'es_admin': bool(func.es_admin),
             'es_solo_funcionario': bool(func.es_solo_funcionario),
-            'puede_asignar_metas': bool(user.is_superuser or func.puede_asignar_metas),
-            'puede_operar_flujos': bool(user.is_superuser or func.puede_operar_flujos),
-            'puede_verificar': bool(user.is_superuser or func.puede_verificar),
-            'puede_ver_reportes': bool(user.is_superuser or func.puede_ver_reportes),
-            'puede_gestionar_usuarios': bool(user.is_superuser or func.puede_gestionar_usuarios),
+            'puede_asignar_metas': bool(func.puede_asignar_metas),
+            'puede_operar_flujos': bool(func.puede_operar_flujos),
+            'puede_verificar': bool(func.puede_verificar),
+            'puede_ver_reportes': bool(func.puede_ver_reportes),
+            'puede_gestionar_usuarios': bool(func.puede_gestionar_usuarios),
         }
     else:
         nombre = user.get_full_name().strip() or user.username
-        rol = 'Desarrollador / Superusuario' if user.is_superuser else 'Usuario SGR'
-        cargo = 'Administrador de Plataforma' if user.is_superuser else 'Usuario'
-        delegacion = 'Todas las Delegaciones'
+        rol = 'Usuario SGR'
+        cargo = 'Usuario'
+        delegacion = 'La Serena'
         vistos = request.session.get('sgr_tutoriales_vistos', {})
         if not isinstance(vistos, dict):
             vistos = {}
         permisos = {
-            'is_superuser': bool(user.is_superuser),
-            'es_admin': bool(user.is_superuser),
+            'is_superuser': False,
+            'es_admin': False,
             'es_solo_funcionario': False,
-            'puede_asignar_metas': bool(user.is_superuser),
-            'puede_operar_flujos': bool(user.is_superuser),
-            'puede_verificar': bool(user.is_superuser),
-            'puede_ver_reportes': bool(user.is_superuser),
-            'puede_gestionar_usuarios': bool(user.is_superuser),
+            'puede_asignar_metas': False,
+            'puede_operar_flujos': False,
+            'puede_verificar': False,
+            'puede_ver_reportes': False,
+            'puede_gestionar_usuarios': False,
         }
 
     resolver = getattr(request, 'resolver_match', None)

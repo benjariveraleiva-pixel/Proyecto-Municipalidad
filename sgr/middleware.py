@@ -1,17 +1,46 @@
+from django.contrib import messages
 from django.shortcuts import redirect
 from django.urls import reverse
 
 
 class PrimerAccesoMiddleware:
     """
-    Obliga a todo funcionario con credencial temporal (debe_cambiar_clave=True)
-    a definir su contraseña definitiva antes de poder navegar por el SGR.
+    1) Aislamiento estricto del Superusuario: el superusuario (is_superuser=True)
+       NO tiene acceso a ningún módulo operativo municipal; su único espacio permitido
+       es el Centro de Administración Integral (/administracion/).
+    2) Obliga a todo funcionario con credencial temporal (debe_cambiar_clave=True)
+       a definir su contraseña definitiva antes de poder navegar por el SGR.
     """
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
         if request.user.is_authenticated:
+            # 1. Aislamiento estricto del Superusuario únicamente al Panel Admin (/administracion/)
+            if request.user.is_superuser:
+                admin_home_url = reverse('admin_sgr_home')
+                rutas_exactas_super = {
+                    reverse('logout'),
+                    reverse('cambiar_clave_obligatorio'),
+                    reverse('politica_privacidad'),
+                }
+                path = request.path
+                permitido_super = (
+                    path.startswith(admin_home_url)
+                    or path.startswith('/static/')
+                    or path.startswith('/api/tutorial/')
+                    or path in rutas_exactas_super
+                )
+                if not permitido_super:
+                    if path not in ('/', ''):
+                        messages.warning(
+                            request,
+                            "Acceso restringido: la cuenta de Superusuario opera exclusivamente en el Panel de Administración."
+                        )
+                    return redirect('admin_sgr_home')
+                return self.get_response(request)
+
+            # 2. Control de primer acceso obligatorio para funcionarios municipales
             func = getattr(request.user, 'funcionario', None)
             if func and func.debe_cambiar_clave:
                 rutas_permitidas = [

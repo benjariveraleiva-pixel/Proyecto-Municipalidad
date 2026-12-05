@@ -9,6 +9,10 @@ from .models import (
 
 
 class AsignacionMetaForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['funcionario'].queryset = Funcionario.objects.filter(user__is_superuser=False).order_by('nombres')
+
     class Meta:
         model = AsignacionMeta
         fields = ['funcionario', 'meta', 'trimestre', 'cantidad_objetivo', 'ponderacion', 'observacion', 'activa']
@@ -24,6 +28,10 @@ class AsignacionMetaForm(forms.ModelForm):
 
 
 class CompromisoTuboForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['responsable_tubo'].queryset = Funcionario.objects.filter(estado='ACTIVO', user__is_superuser=False).order_by('nombres')
+
     class Meta:
         model = Actividad
         fields = [
@@ -84,6 +92,7 @@ class TuboCartaForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['responsable_seguimiento'].queryset = Funcionario.objects.filter(estado='ACTIVO', user__is_superuser=False).order_by('nombres')
         self.fields['asunto'].required = False
         self.fields['materia'].required = False
         self.fields['archivo_pdf'].required = False
@@ -165,6 +174,10 @@ class JuntaVecinosForm(forms.ModelForm):
 
 
 class HitoForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['responsables'].queryset = Funcionario.objects.filter(estado='ACTIVO', user__is_superuser=False).order_by('nombres')
+
     class Meta:
         model = Hito
         fields = ['nombre', 'descripcion', 'periodicidad', 'fecha_inicio', 'fecha_termino', 'delegacion', 'territorio', 'responsables', 'estado']
@@ -305,6 +318,7 @@ class ActividadRegistroForm(forms.ModelForm):
         self.fields['junta_solicitante'].queryset = JuntaVecinos.objects.filter(activa=True).select_related('territorio').order_by('nombre')
         self.fields['solicitante_nombre'].required = False
         self.fields['responsable_tubo'].required = False
+        self.fields['responsable_tubo'].queryset = Funcionario.objects.filter(estado='ACTIVO', user__is_superuser=False).order_by('nombres')
 
     def clean_archivo_evidencia(self):
         archivo = self.cleaned_data.get('archivo_evidencia')
@@ -332,16 +346,6 @@ class ActividadRegistroForm(forms.ModelForm):
 
         return cleaned
 
-    def clean_archivo_evidencia(self):
-        archivo = self.cleaned_data.get('archivo_evidencia')
-        if archivo:
-            ext = os.path.splitext(archivo.name)[1].lower()
-            permitidos = ['.jpg', '.jpeg', '.png', '.pdf', '.doc', '.docx', '.xls', '.xlsx']
-            if ext not in permitidos:
-                raise forms.ValidationError("Formato no permitido. Suba imágenes (JPG/PNG), PDF, Word o Excel.")
-            if archivo.size > 10 * 1024 * 1024:
-                raise forms.ValidationError("El archivo supera el tamaño máximo permitido de 10 MB.")
-        return archivo
 
 
 class ActividadEditarForm(forms.ModelForm):
@@ -381,6 +385,7 @@ class ActividadEditarForm(forms.ModelForm):
         self.fields['junta_solicitante'].required = False
         self.fields['vecino_solicitante'].queryset = Vecino.objects.filter(activo=True, anonimizado=False, bloqueo_datos=False).order_by('rut')
         self.fields['junta_solicitante'].queryset = JuntaVecinos.objects.filter(activa=True).order_by('nombre')
+        self.fields['responsable_tubo'].queryset = Funcionario.objects.filter(estado='ACTIVO', user__is_superuser=False).order_by('nombres')
 
     def clean(self):
         cleaned = super().clean()

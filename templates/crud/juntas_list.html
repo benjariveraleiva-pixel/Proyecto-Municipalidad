@@ -26,9 +26,14 @@
             </h4>
             <small class="text-muted">Catastro independiente de organizaciones comunitarias por delegación y territorio</small>
         </div>
-        <a href="{% url 'juntas_crear' %}" class="btn-muni text-decoration-none" data-tour="juntas-btn-nueva">
-            <i class="bi bi-plus-circle-fill me-1"></i>Nueva Junta de Vecinos
-        </a>
+        <div class="d-flex align-items-center gap-2">
+            {% if not request.user.is_superuser and not request.user.funcionario.es_admin %}
+                <span class="badge bg-light text-secondary border py-2 px-2"><i class="bi bi-shield-lock me-1"></i>Edición solo Admin</span>
+            {% endif %}
+            <a href="{% url 'juntas_crear' %}" class="btn-muni text-decoration-none" data-tour="juntas-btn-nueva">
+                <i class="bi bi-plus-circle-fill me-1"></i>Nueva Junta de Vecinos
+            </a>
+        </div>
     </div>
 
     <div class="sgr-tour-wrap mb-3" data-tour="juntas-filtros">
@@ -92,9 +97,11 @@
                     </td>
                     <td>
                         <div class="d-flex gap-1">
+                            {% if request.user.is_superuser or request.user.funcionario.es_admin %}
                             <a href="{% url 'juntas_editar' j.id %}" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Editar JJVV">
                                 <i class="bi bi-pencil-square me-1"></i>Editar
                             </a>
+                            {% endif %}
                             <a href="{% url 'seguimiento_list' %}?tipo_solicitante=JUNTA&q={{ j.nombre|urlencode }}"
                                class="btn btn-sm btn-outline-danger py-0 px-2" title="Ver solicitudes de esta Junta">
                                 <i class="bi bi-diagram-3-fill me-1"></i>Solicitudes

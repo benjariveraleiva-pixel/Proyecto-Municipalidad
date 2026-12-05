@@ -350,16 +350,22 @@
                             {% endif %}
                         </td>
                         <td>
-                            <form method="post" action="{% url 'cambiar_estado_carta' carta.id %}" class="d-flex flex-wrap gap-1">
-                                {% csrf_token %}
-                                <select name="nuevo_estado" class="form-select form-select-sm" style="width: 132px;">
-                                    {% for cod, nombre in estados_carta %}
-                                        <option value="{{ cod }}" {% if carta.estado == cod %}selected{% endif %}>{{ nombre }}</option>
-                                    {% endfor %}
-                                </select>
-                                <input type="text" name="pronunciamiento" value="{{ carta.pronunciamiento }}" class="form-control form-control-sm" placeholder="Pronunciamiento..." style="width: 155px;">
-                                <button type="submit" class="btn btn-sm text-white fw-semibold" style="background: var(--muni-crimson);">Actualizar</button>
-                            </form>
+                            {% if carta.responsable_seguimiento_id == func_actual_id %}
+                                <form method="post" action="{% url 'cambiar_estado_carta' carta.id %}" class="d-flex flex-wrap gap-1">
+                                    {% csrf_token %}
+                                    <select name="nuevo_estado" class="form-select form-select-sm" style="width: 132px;">
+                                        {% for cod, nombre in estados_carta %}
+                                            <option value="{{ cod }}" {% if carta.estado == cod %}selected{% endif %}>{{ nombre }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <input type="text" name="pronunciamiento" value="{{ carta.pronunciamiento }}" class="form-control form-control-sm" placeholder="Pronunciamiento..." style="width: 155px;">
+                                    <button type="submit" class="btn btn-sm text-white fw-semibold" style="background: var(--muni-crimson);">Actualizar</button>
+                                </form>
+                            {% else %}
+                                <span class="badge bg-light text-secondary border py-2 px-2" style="font-size: 0.74rem;">
+                                    <i class="bi bi-person-lock me-1"></i>Asignada a {{ carta.responsable_seguimiento.nombre_completo }} · Solo lectura
+                                </span>
+                            {% endif %}
                         </td>
                     </tr>
                 {% empty %}
@@ -535,8 +541,17 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // 2. Modal Lector Profesional de Carta
+    // Buscador en vivo (máx. 6 + Cargar más) en selects del formulario de cartas
+    if (window.SGRLiveSelect) {
+        window.SGRLiveSelect.init(document.getElementById('id_responsable_seguimiento'), { placeholder: 'Buscar responsable por nombre...' });
+        window.SGRLiveSelect.init(document.getElementById('id_delegacion'), { placeholder: 'Buscar delegación...' });
+    }
+
+    // 2. Modal Lector Profesional de Carta (asegurar montaje directo en document.body)
     const modalEl = document.getElementById('modalLectorCarta');
+    if (modalEl && modalEl.parentElement !== document.body) {
+        document.body.appendChild(modalEl);
+    }
     const iframePdf = document.getElementById('lectorIframePdf');
 
     if (modalEl) {
@@ -596,7 +611,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 bloqueP.classList.add('d-none');
                 bloqueEsc.classList.remove('d-none');
                 iframePdf.removeAttribute('src');
-                const cuerpo = (tpl.textContent || '').trim();
+                const cuerpo = ((tpl.content ? tpl.content.textContent : tpl.textContent) || '').trim();
                 document.getElementById('lectorTextoCuerpo').textContent = cuerpo || 'Esta carta no posee texto redactado.';
             }
 

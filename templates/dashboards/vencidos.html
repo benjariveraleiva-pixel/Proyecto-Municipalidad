@@ -30,7 +30,10 @@
     <form method="get" class="row g-3">
         <div class="{% if es_vista_personal %}col-md-6{% else %}col-md-4{% endif %}">
             <label class="form-label small fw-bold text-muted mb-1">Trimestre</label>
-            <select name="trimestre" class="form-select form-select-sm" onchange="this.form.submit()">
+            <select name="trimestre" class="form-select form-select-sm"
+                    data-sgr-live-select="true"
+                    data-placeholder="Buscar trimestre..."
+                    onchange="this.form.submit()">
                 {% for t in trimestres %}
                     <option value="{{ t.id }}" {% if trimestre_activo.id == t.id %}selected{% endif %}>{{ t.nombre }} ({{ t.anio }})</option>
                 {% endfor %}
@@ -40,6 +43,8 @@
             <label class="form-label small fw-bold text-muted mb-1">Delegación</label>
             {% if puede_filtrar_delegacion %}
                 <select name="delegacion" class="form-select form-select-sm"
+                        data-sgr-live-select="true"
+                        data-placeholder="Buscar delegación..."
                         onchange="const f = this.form.querySelector('select[name=\'funcionario\']'); if (f) f.value = ''; this.form.submit();">
                     <option value="">Todas las delegaciones</option>
                     {% for delg in delegaciones_lista %}
@@ -53,10 +58,13 @@
         {% if not es_vista_personal %}
         <div class="col-md-4">
             <label class="form-label small fw-bold text-muted mb-1">Funcionario</label>
-            <select name="funcionario" class="form-select form-select-sm" onchange="this.form.submit()">
+            <select name="funcionario" class="form-select form-select-sm"
+                    data-sgr-live-select="true"
+                    data-placeholder="Buscar funcionario por nombre o cargo..."
+                    onchange="this.form.submit()">
                 <option value="">Todos los funcionarios</option>
                 {% for f in funcionarios_lista %}
-                    <option value="{{ f.id }}" {% if filtro_funcionario == f.id|stringformat:"s" %}selected{% endif %}>{{ f.nombre_completo }}</option>
+                    <option value="{{ f.id }}" {% if filtro_funcionario == f.id|stringformat:"s" %}selected{% endif %}>{{ f.nombre_completo }} ({{ f.cargo.nombre }})</option>
                 {% endfor %}
             </select>
         </div>
@@ -101,10 +109,22 @@
 {% endif %}
 
 <div class="muni-card" data-tour="kpi-venc-tabla">
-    <h6 class="fw-bold mb-3"><i class="bi bi-exclamation-octagon-fill me-2 text-danger"></i>Detalle de Compromisos Vencidos</h6>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-exclamation-octagon-fill me-2 text-danger"></i>Detalle de Compromisos Vencidos</h6>
+        {% if vencidos_lista %}
+        <div class="d-flex align-items-center gap-2">
+            <span id="countTablaVencidos" class="badge bg-light text-muted border small"></span>
+            <div class="input-group input-group-sm sgr-live-filter-group">
+                <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                <input type="text" class="form-control" placeholder="Buscar responsable, solicitante o código..."
+                       data-sgr-live-table="#tablaVencidos" data-sgr-live-count="#countTablaVencidos">
+            </div>
+        </div>
+        {% endif %}
+    </div>
     {% if vencidos_lista %}
     <div class="table-responsive">
-        <table class="table-muni">
+        <table class="table-muni" id="tablaVencidos">
             <thead>
                 <tr>
                     <th>Código</th>

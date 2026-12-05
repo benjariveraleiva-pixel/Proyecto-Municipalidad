@@ -49,6 +49,32 @@ from .forms import (
 
 
 # ==============================================================================
+# CONTROL DE PROPIEDAD / ASIGNACIÓN ESTRICTA (INDEPENDIENTE DEL ROL)
+# ==============================================================================
+def _es_responsable_actividad(act, func_actual):
+    """
+    Retorna True solo si func_actual es el responsable/titular actualmente asignado
+    a la actividad. Independiente del rol (Admin, Delegado, Verificador o Funcionario),
+    ningún usuario puede subir evidencias ni operar etapas 1-4 en trabajo ajeno.
+    """
+    if not func_actual:
+        return False
+    if act.ingresa_al_tubo and act.responsable_tubo_id:
+        return act.responsable_tubo_id == func_actual.id
+    if act.meta_asignada_id and act.meta_asignada.funcionario_id:
+        return act.meta_asignada.funcionario_id == func_actual.id
+    return act.funcionario_autor_id == func_actual.id
+
+
+def _nombre_responsable_actividad(act):
+    if act.ingresa_al_tubo and act.responsable_tubo_id:
+        return act.responsable_tubo.nombre_completo
+    if act.meta_asignada_id and act.meta_asignada.funcionario_id:
+        return act.meta_asignada.funcionario.nombre_completo
+    return act.funcionario_autor.nombre_completo
+
+
+# ==============================================================================
 # CONTROL DE PERMISOS POR ROL (RBAC)
 # ==============================================================================
 def usuario_tiene_algun_rol(user, roles_permitidos):
@@ -146,7 +172,7 @@ def _completar_login_sesion(request, user, func, detalle_extra='Ingreso exitoso 
 
 def login_institucional(request):
     if request.user.is_authenticated:
-        return redirect('dashboard_inicio')
+        return redirect('admin_sgr_home' if request.user.is_superuser else 'dashboard_inicio')
 
     if request.method == 'POST':
         ip = obtener_ip_cliente(request)
@@ -232,6 +258,8 @@ def login_institucional(request):
                     return render(request, 'login.html')
 
             _completar_login_sesion(request, user, func)
+            if user.is_superuser:
+                return redirect('admin_sgr_home')
             if func and func.debe_cambiar_clave:
                 messages.warning(request, "Por seguridad institucional, debe definir su contraseña personal definitiva antes de continuar.")
                 return redirect('cambiar_clave_obligatorio')
@@ -297,6 +325,8 @@ def verificar_mfa_view(request):
             request.session.pop('mfa_pending_intentos', None)
 
             _completar_login_sesion(request, user, func, detalle_extra='Ingreso exitoso con Doble Factor (MFA)')
+            if user.is_superuser:
+                return redirect('admin_sgr_home')
             if func.debe_cambiar_clave:
                 messages.warning(request, "Por seguridad institucional, debe definir su contraseña personal definitiva.")
                 return redirect('cambiar_clave_obligatorio')
@@ -405,7 +435,7 @@ def dashboard_inicio(request):
     elif es_delegado and delegacion_actual:
         modo_dashboard = 'DELEGACION'
         titulo_dashboard = f"Panel de Delegación {delegacion_actual.nombre}"
-        funcionarios_lista = Funcionario.objects.filter(delegacion=delegacion_actual).select_related('cargo', 'delegacion').order_by('nombres')
+        funcionarios_lista = Funcionario.objects.filter(delegacion=delegacion_actual, user__is_superuser=False).select_related('cargo', 'delegacion').order_by('nombres')
         delegaciones_lista = Delegacion.objects.filter(id=delegacion_actual.id)
         filtro_delegacion = str(delegacion_actual.id)
 
@@ -419,11 +449,11 @@ def dashboard_inicio(request):
     elif es_verificador:
         modo_dashboard = 'VERIFICACION'
         titulo_dashboard = "Panel de Verificación y Control de Evidencias"
-        funcionarios_lista = Funcionario.objects.select_related('cargo', 'delegacion').order_by('nombres')
+        funcionarios_lista = Funcionario.objects.filter(user__is_superuser=False).select_related('cargo', 'delegacion').order_by('nombres')
     else:
         modo_dashboard = 'GLOBAL'
         titulo_dashboard = "Panel Global · Coordinación de Delegaciones La Serena"
-        funcionarios_lista = Funcionario.objects.select_related('cargo', 'delegacion').order_by('nombres')
+        funcionarios_lista = Funcionario.objects.filter(user__is_superuser=False).select_related('cargo', 'delegacion').order_by('nombres')
 
     # Filtro por Delegación (Admin y Verificador)
     if puede_filtrar_delegacion and filtro_delegacion:
@@ -711,7 +741,7 @@ def _obtener_base_dashboard(request):
         filtro_delegacion = str(delegacion_actual.id) if delegacion_actual else ''
         filtro_funcionario = str(func_actual.id)
     elif es_delegado and delegacion_actual:
-        funcionarios_lista = Funcionario.objects.filter(delegacion=delegacion_actual).select_related('cargo', 'delegacion').order_by('nombres')
+        funcionarios_lista = Funcionario.objects.filter(delegacion=delegacion_actual, user__is_superuser=False).select_related('cargo', 'delegacion').order_by('nombres')
         delegaciones_lista = Delegacion.objects.filter(id=delegacion_actual.id)
         filtro_delegacion = str(delegacion_actual.id)
         actividades_qs = actividades_qs.filter(
@@ -721,7 +751,7 @@ def _obtener_base_dashboard(request):
         )
         asignaciones_qs = asignaciones_qs.filter(funcionario__delegacion=delegacion_actual)
     else:
-        funcionarios_lista = Funcionario.objects.select_related('cargo', 'delegacion').order_by('nombres')
+        funcionarios_lista = Funcionario.objects.filter(user__is_superuser=False).select_related('cargo', 'delegacion').order_by('nombres')
 
     if puede_filtrar_delegacion and filtro_delegacion:
         delegacion_filtrada = delegaciones_lista.filter(id=filtro_delegacion).first()
@@ -970,7 +1000,7 @@ def funcionarios_list_view(request):
     delegacion_id = request.GET.get('delegacion', '').strip()
     estado_filtro = request.GET.get('estado', '').strip()
 
-    funcionarios = Funcionario.objects.select_related('user', 'cargo', 'delegacion').prefetch_related('roles').order_by('nombres', 'apellidos')
+    funcionarios = Funcionario.objects.filter(user__is_superuser=False).select_related('user', 'cargo', 'delegacion').prefetch_related('roles').order_by('nombres', 'apellidos')
 
     if q:
         funcionarios = funcionarios.filter(
@@ -1049,7 +1079,7 @@ def asignacion_metas_view(request):
     func_actual = getattr(request.user, 'funcionario', None) or Funcionario.objects.first()
     es_admin = request.user.is_superuser or (func_actual and func_actual.es_admin)
 
-    funcionarios_scope = Funcionario.objects.select_related('cargo', 'delegacion').all()
+    funcionarios_scope = Funcionario.objects.filter(user__is_superuser=False).select_related('cargo', 'delegacion')
     if not es_admin and func_actual:
         funcionarios_scope = funcionarios_scope.filter(delegacion=func_actual.delegacion)
 
@@ -1080,6 +1110,9 @@ def asignacion_metas_view(request):
         metas_f = AsignacionMeta.objects.filter(
             funcionario=f, trimestre=trimestre_activo
         ).select_related('meta').order_by('-activa', 'meta__codigo')
+        # Ocultar del resumen a usuarios sin metas asignadas en el trimestre (ej: superusuario o verificador)
+        if not metas_f.exists():
+            continue
         total_pond = metas_f.filter(activa=True).aggregate(total=Sum('ponderacion'))['total'] or 0
         resumen_funcionarios.append({
             'funcionario': f,
@@ -1095,7 +1128,7 @@ def asignacion_metas_view(request):
     })
 
 
-@roles_requeridos('ADMIN', 'DELEGADO')
+@roles_requeridos('ADMIN')
 def asignacion_meta_editar_view(request, pk):
     asig = get_object_or_404(AsignacionMeta.objects.select_related('funcionario', 'meta', 'trimestre'), pk=pk)
     func_actual = getattr(request.user, 'funcionario', None) or Funcionario.objects.first()
@@ -1105,7 +1138,7 @@ def asignacion_meta_editar_view(request, pk):
         messages.error(request, "No tiene permisos para editar metas de otra delegación.")
         return redirect('asignacion_metas')
 
-    funcionarios_scope = Funcionario.objects.select_related('cargo').all()
+    funcionarios_scope = Funcionario.objects.filter(user__is_superuser=False).select_related('cargo')
     if not es_admin and func_actual:
         funcionarios_scope = funcionarios_scope.filter(delegacion=func_actual.delegacion)
 
@@ -1135,7 +1168,7 @@ def asignacion_meta_editar_view(request, pk):
     })
 
 
-@roles_requeridos('ADMIN', 'DELEGADO')
+@roles_requeridos('ADMIN')
 def asignacion_meta_toggle_view(request, pk):
     if request.method == 'POST':
         asig = get_object_or_404(AsignacionMeta.objects.select_related('funcionario', 'meta', 'trimestre'), pk=pk)
@@ -1269,12 +1302,10 @@ def seguimiento_detalle_view(request, pk):
             messages.error(request, "No tiene permisos para ver solicitudes de otra delegación.")
             return redirect('seguimiento_list')
 
-    puede_operar_etapas = bool(
-        not act.bloqueada_edicion and (
-            es_admin or es_delegado or (func_actual and (act.funcionario_autor == func_actual or act.responsable_tubo == func_actual))
-        )
-    )
-    puede_finalizar = bool(es_admin or es_verificador)
+    es_dueno_actividad = _es_responsable_actividad(act, func_actual)
+    responsable_actual_nombre = _nombre_responsable_actividad(act)
+    puede_operar_etapas = bool(not act.bloqueada_edicion and es_dueno_actividad)
+    puede_finalizar = bool(not act.bloqueada_edicion and (es_admin or es_verificador))
 
     pasos = [
         {
@@ -1335,7 +1366,11 @@ def seguimiento_detalle_view(request, pk):
         'evidencias_terminadas': act.evidencias.filter(etapa='TERMINADO').order_by('-fecha_carga'),
         'evidencias_generales': act.evidencias.filter(etapa='GENERAL').order_by('-fecha_carga'),
         'puede_operar_etapas': puede_operar_etapas,
+        'puede_avanzar_operativo': puede_operar_etapas,
         'puede_finalizar': puede_finalizar,
+        'puede_cerrar_etapa_5': puede_finalizar,
+        'es_dueno_actividad': es_dueno_actividad,
+        'responsable_actual_nombre': responsable_actual_nombre,
         'meta_tengo_pct': meta_tengo_pct,
         'meta_falta_pct': meta_falta_pct,
         'hoy_iso': timezone.localdate().isoformat(),
@@ -1347,14 +1382,23 @@ def seguimiento_avanzar_view(request, pk):
     if request.method != 'POST':
         return redirect('seguimiento_detalle', pk=pk)
 
-    act = get_object_or_404(Actividad.objects.select_related('funcionario_autor', 'responsable_tubo', 'territorio'), pk=pk)
-    func_actual = getattr(request.user, 'funcionario', None) or Funcionario.objects.first()
+    act = get_object_or_404(
+        Actividad.objects.select_related('funcionario_autor', 'responsable_tubo', 'territorio', 'meta_asignada__funcionario'),
+        pk=pk
+    )
+    func_actual = getattr(request.user, 'funcionario', None)
     es_admin = request.user.is_superuser or (func_actual and func_actual.es_admin)
-    es_delegado = bool(func_actual and func_actual.es_delegado)
     es_verificador = bool(func_actual and func_actual.es_verificador)
 
+    # Soportar tanto 'etapa_objetivo' como 'accion=etapa_X'
+    etapa_raw = request.POST.get('etapa_objetivo', '').strip()
+    if not etapa_raw:
+        accion_raw = request.POST.get('accion', '').strip().lower()
+        if accion_raw.startswith('etapa_'):
+            etapa_raw = accion_raw.replace('etapa_', '', 1)
+
     try:
-        etapa_objetivo = int(request.POST.get('etapa_objetivo', '0'))
+        etapa_objetivo = int(etapa_raw or '0')
     except ValueError:
         messages.error(request, "Etapa de seguimiento inválida.")
         return redirect('seguimiento_detalle', pk=pk)
@@ -1365,7 +1409,7 @@ def seguimiento_avanzar_view(request, pk):
         fecha_etapa = timezone.localdate()
 
     observacion = request.POST.get('observacion', '').strip()
-    archivo = request.FILES.get('archivo_evidencia')
+    archivo = request.FILES.get('archivo_evidencia') or request.FILES.get('archivo')
 
     if archivo:
         try:
@@ -1374,15 +1418,23 @@ def seguimiento_avanzar_view(request, pk):
             messages.error(request, exc.messages[0] if getattr(exc, 'messages', None) else str(exc))
             return redirect('seguimiento_detalle', pk=pk)
 
-    # Etapas operativas 2, 3 y 4
+    # Etapas operativas 2, 3 y 4: SOLO el responsable asignado (independiente del rol)
     if etapa_objetivo in (2, 3, 4):
         if act.bloqueada_edicion:
             messages.error(request, f"La solicitud {act.codigo} ya fue cerrada/aprobada y no permite cambios operativos.")
             return redirect('seguimiento_detalle', pk=pk)
 
-        autorizado_operar = es_admin or es_delegado or (func_actual in (act.funcionario_autor, act.responsable_tubo))
-        if not autorizado_operar:
-            messages.error(request, "No tiene permisos para actualizar las etapas operativas de esta solicitud.")
+        if not _es_responsable_actividad(act, func_actual):
+            resp_nom = _nombre_responsable_actividad(act)
+            registrar_evento_auditoria(
+                request, 'Seguridad', 'Acceso Denegado (Propiedad)',
+                f"Intento bloqueado de operar Etapa {etapa_objetivo} en {act.codigo} (asignada a {resp_nom}).",
+                usuario=func_actual, nivel='ALERTA'
+            )
+            messages.error(
+                request,
+                f"No puede trabajar ni subir evidencias en la solicitud {act.codigo} porque está asignada a {resp_nom}."
+            )
             return redirect('seguimiento_detalle', pk=pk)
 
         if etapa_objetivo == 2:
@@ -1550,37 +1602,43 @@ def tubo_compromisos_view(request):
     es_delegado = bool(func_actual and func_actual.es_delegado)
     es_solo_verificador = bool(func_actual and func_actual.es_verificador and not (es_admin or es_delegado or func_actual.es_funcionario_rol))
 
+    metas_propias_qs = (
+        AsignacionMeta.objects.filter(funcionario=func_actual, activa=True).select_related('meta', 'trimestre')
+        if func_actual else AsignacionMeta.objects.none()
+    )
+
     if request.method == 'POST':
         if es_solo_verificador:
             messages.error(request, "El rol Verificador tiene acceso de solo lectura en el Tubo de Compromisos.")
             return redirect('tubo_compromisos')
 
         form = CompromisoTuboForm(request.POST)
+        # Regla estricta: solo puede registrar compromisos sobre metas asignadas a sí mismo
+        form.fields['meta_asignada'].queryset = metas_propias_qs
         if form.is_valid():
             comp = form.save(commit=False)
+            if not func_actual or comp.meta_asignada.funcionario_id != func_actual.id:
+                messages.error(request, "Solo puede ingresar compromisos vinculados a metas asignadas a usted.")
+                return redirect('tubo_compromisos')
             comp.funcionario_autor = func_actual
             comp.ingresa_al_tubo = True
             comp.estado_tubo = 'PENDIENTE'
+            if not comp.responsable_tubo_id:
+                comp.responsable_tubo = func_actual
             comp.save()
 
-            BitacoraAuditoria.objects.create(
-                usuario=func_actual,
-                modulo='Tubo de Compromisos',
-                accion='Ingreso al Tubo',
-                detalle=f"Se ingresó compromiso {comp.codigo} al tubo."
+            registrar_evento_auditoria(
+                request, 'Tubo de Compromisos', 'Ingreso al Tubo',
+                f"Se ingresó compromiso {comp.codigo} al tubo (responsable: {comp.responsable_tubo.nombre_completo}).",
+                usuario=func_actual, nivel='INFO'
             )
             messages.success(request, f"Compromiso {comp.codigo} ingresado al Tubo exitosamente.")
             return redirect('tubo_compromisos')
         else:
-            messages.error(request, "Error al registrar el compromiso. Revise los campos.")
+            messages.error(request, "Error al registrar el compromiso. Verifique que seleccione una meta asignada a usted y complete los campos.")
     else:
         form = CompromisoTuboForm(initial={'responsable_tubo': func_actual})
-        if func_actual and func_actual.es_solo_funcionario:
-            form.fields['meta_asignada'].queryset = AsignacionMeta.objects.filter(funcionario=func_actual, activa=True)
-        elif es_delegado and not es_admin and func_actual:
-            form.fields['meta_asignada'].queryset = AsignacionMeta.objects.filter(
-                funcionario__delegacion=func_actual.delegacion, activa=True
-            )
+        form.fields['meta_asignada'].queryset = metas_propias_qs
 
     q = (request.GET.get('q') or request.GET.get('buscar') or '').strip()
     estado_filtro = request.GET.get('estado', '').strip()
@@ -1617,7 +1675,7 @@ def tubo_compromisos_view(request):
     if estado_filtro:
         compromisos = compromisos.filter(estado_tubo=estado_filtro)
 
-    funcionarios_tubo = Funcionario.objects.filter(estado='ACTIVO').order_by('nombres')
+    funcionarios_tubo = Funcionario.objects.filter(estado='ACTIVO', user__is_superuser=False).order_by('nombres')
     if not es_admin and func_actual:
         funcionarios_tubo = funcionarios_tubo.filter(delegacion=func_actual.delegacion)
 
@@ -1628,38 +1686,98 @@ def tubo_compromisos_view(request):
         'funcionarios_tubo': funcionarios_tubo,
         'q': q,
         'estado_filtro': estado_filtro,
+        'func_actual_id': func_actual.id if func_actual else None,
+        'puede_reasignar_tubo': bool(es_admin or es_delegado),
+        'es_solo_verificador': es_solo_verificador,
+        'tiene_metas_propias': metas_propias_qs.exists(),
     })
 
 
 @roles_requeridos('ADMIN', 'DELEGADO', 'FUNCIONARIO')
 def cambiar_estado_compromiso(request, pk):
     if request.method == 'POST':
-        comp = get_object_or_404(Actividad, pk=pk, ingresa_al_tubo=True)
-        func_actual = getattr(request.user, 'funcionario', None) or Funcionario.objects.first()
+        comp = get_object_or_404(Actividad.objects.select_related('responsable_tubo', 'territorio'), pk=pk, ingresa_al_tubo=True)
+        func_actual = getattr(request.user, 'funcionario', None)
         es_admin = request.user.is_superuser or (func_actual and func_actual.es_admin)
-        es_delegado = bool(func_actual and func_actual.es_delegado)
+        es_delegado = bool(func_actual and func_actual.es_delegado and not es_admin)
+        es_responsable = bool(func_actual and comp.responsable_tubo_id == func_actual.id)
 
         if comp.estado_verificacion == 'APROBADA_PONDERA' and comp.estado_tubo == 'CERRADO':
             messages.error(request, f"El compromiso {comp.codigo} ya fue validado, ponderado y cerrado definitivamente.")
             return redirect('tubo_compromisos')
 
-        if not es_admin and not es_delegado and comp.responsable_tubo != func_actual:
-            messages.error(
-                request,
-                f"No puede modificar el compromiso {comp.codigo} porque está asignado a {comp.responsable_tubo.nombre_completo}."
-            )
-            return redirect('tubo_compromisos')
+        # Delegado solo opera dentro de su propia delegación
+        if es_delegado and func_actual:
+            delg_id = func_actual.delegacion_id
+            if comp.territorio.delegacion_id != delg_id and comp.responsable_tubo.delegacion_id != delg_id:
+                messages.error(request, f"No tiene permisos sobre compromisos de otra delegación.")
+                return redirect('tubo_compromisos')
 
-        nuevo_estado = request.POST.get('nuevo_estado') or comp.estado_tubo
-        nuevo_resp_id = request.POST.get('nuevo_responsable')
+        nuevo_estado_req = (request.POST.get('nuevo_estado') or '').strip()
+        nuevo_resp_id = (request.POST.get('nuevo_responsable') or '').strip()
         observacion = request.POST.get('observacion', '').strip() or 'Actualización en el Tubo de Gestión'
 
         estado_ant = comp.estado_tubo
         resp_ant = comp.responsable_tubo
 
+        # Regla estricta: SOLO el responsable asignado puede cambiar el estado o registrar avances.
+        # Admin/Delegado pueden reasignar un compromiso ajeno a otro funcionario, pero NO trabajar su estado.
+        if not es_responsable:
+            if not (es_admin or es_delegado):
+                registrar_evento_auditoria(
+                    request, 'Seguridad', 'Acceso Denegado (Propiedad)',
+                    f"Intento bloqueado de modificar compromiso {comp.codigo} asignado a {resp_ant.nombre_completo}.",
+                    usuario=func_actual, nivel='ALERTA'
+                )
+                messages.error(
+                    request,
+                    f"No puede modificar el compromiso {comp.codigo} porque está asignado a {resp_ant.nombre_completo}."
+                )
+                return redirect('tubo_compromisos')
+
+            # Admin o Delegado sobre compromiso ajeno: SOLO reasignación de responsable
+            nuevo_resp = Funcionario.objects.filter(id=nuevo_resp_id, estado='ACTIVO').first() if nuevo_resp_id else None
+            if es_delegado and nuevo_resp and nuevo_resp.delegacion_id != func_actual.delegacion_id:
+                messages.error(request, "Solo puede reasignar compromisos a funcionarios de su misma delegación.")
+                return redirect('tubo_compromisos')
+
+            if not nuevo_resp or nuevo_resp.id == resp_ant.id:
+                messages.error(
+                    request,
+                    f"El compromiso {comp.codigo} está asignado a {resp_ant.nombre_completo}. "
+                    f"No puede cambiar su estado; seleccione otro funcionario si desea reasignarlo."
+                )
+                return redirect('tubo_compromisos')
+
+            comp.responsable_tubo = nuevo_resp
+            comp.avances_observaciones = f"[Reasignado] {observacion}"
+            comp.save()
+
+            HistorialTubo.objects.create(
+                actividad=comp,
+                estado_anterior=estado_ant,
+                estado_nuevo=estado_ant,
+                responsable_anterior=resp_ant,
+                responsable_nuevo=comp.responsable_tubo,
+                autor=func_actual,
+                motivo_observacion=observacion
+            )
+            registrar_evento_auditoria(
+                request, 'Tubo de Compromisos', 'Reasignación de Responsable',
+                f"Compromiso {comp.codigo} reasignado de {resp_ant.nombre_completo} a {comp.responsable_tubo.nombre_completo}. Motivo: {observacion}",
+                usuario=func_actual, nivel='INFO'
+            )
+            messages.success(
+                request,
+                f"Compromiso {comp.codigo} reasignado a {comp.responsable_tubo.nombre_completo} (el estado permanece en '{comp.get_estado_tubo_display()}')."
+            )
+            return redirect('tubo_compromisos')
+
+        # El usuario SÍ es el responsable asignado: puede actualizar estado y (si Admin/Delegado) reasignar
+        nuevo_estado = nuevo_estado_req or comp.estado_tubo
         if nuevo_resp_id and (es_admin or es_delegado):
-            nuevo_resp = Funcionario.objects.filter(id=nuevo_resp_id).first()
-            if nuevo_resp:
+            nuevo_resp = Funcionario.objects.filter(id=nuevo_resp_id, estado='ACTIVO').first()
+            if nuevo_resp and (es_admin or nuevo_resp.delegacion_id == func_actual.delegacion_id):
                 comp.responsable_tubo = nuevo_resp
 
         comp.estado_tubo = nuevo_estado
@@ -1680,11 +1798,10 @@ def cambiar_estado_compromiso(request, pk):
         )
 
         if resp_ant != comp.responsable_tubo:
-            BitacoraAuditoria.objects.create(
-                usuario=func_actual,
-                modulo='Tubo de Compromisos',
-                accion='Reasignación de Responsable',
-                detalle=f"Compromiso {comp.codigo} reasignado de {resp_ant.nombre_completo} a {comp.responsable_tubo.nombre_completo}. Motivo: {observacion}"
+            registrar_evento_auditoria(
+                request, 'Tubo de Compromisos', 'Reasignación de Responsable',
+                f"Compromiso {comp.codigo} reasignado de {resp_ant.nombre_completo} a {comp.responsable_tubo.nombre_completo}. Motivo: {observacion}",
+                usuario=func_actual, nivel='INFO'
             )
 
         messages.success(request, f"Compromiso {comp.codigo} actualizado (Estado: {comp.get_estado_tubo_display()} | Responsable: {comp.responsable_tubo.nombre_completo}).")
@@ -1732,16 +1849,31 @@ def tubo_cartas_view(request):
         'cartas': cartas,
         'estados_carta': TuboCarta.ESTADOS_CARTA,
         'estado_filtro': estado_filtro,
+        'func_actual_id': func_actual.id if func_actual else None,
     })
 
 
 @roles_requeridos('ADMIN', 'DELEGADO', 'FUNCIONARIO')
 def cambiar_estado_carta(request, pk):
     if request.method == 'POST':
-        carta = get_object_or_404(TuboCarta, pk=pk)
+        carta = get_object_or_404(TuboCarta.objects.select_related('responsable_seguimiento'), pk=pk)
+        func_actual = getattr(request.user, 'funcionario', None)
+
+        # Regla estricta: solo el responsable asignado a la carta puede actualizar su estado/pronunciamiento
+        if not func_actual or carta.responsable_seguimiento_id != func_actual.id:
+            registrar_evento_auditoria(
+                request, 'Seguridad', 'Acceso Denegado (Propiedad)',
+                f"Intento bloqueado de actualizar carta {carta.codigo} asignada a {carta.responsable_seguimiento.nombre_completo}.",
+                usuario=func_actual, nivel='ALERTA'
+            )
+            messages.error(
+                request,
+                f"No puede trabajar en la carta {carta.codigo} porque está asignada a {carta.responsable_seguimiento.nombre_completo}."
+            )
+            return redirect('tubo_cartas')
+
         nuevo_estado = request.POST.get('nuevo_estado')
         pronunciamiento = request.POST.get('pronunciamiento', '').strip()
-        func_actual = getattr(request.user, 'funcionario', None) or Funcionario.objects.first()
 
         estado_ant = carta.estado
         carta.estado = nuevo_estado
@@ -1781,9 +1913,31 @@ class VecinoCreateView(RolesRequeridosMixin, SuccessMessageMixin, CreateView):
     success_message = "Vecino registrado exitosamente."
     extra_context = {'titulo': 'Registrar Nuevo Vecino', 'url_cancelar': 'vecinos_list'}
 
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        func = getattr(self.request.user, 'funcionario', None)
+        es_admin = bool(func and func.es_admin)
+        if not es_admin:
+            # Bloqueo temporal ARCOPB es exclusivo del Administrador
+            form.fields.pop('bloqueo_datos', None)
+        return form
+
+    def form_valid(self, form):
+        resp = super().form_valid(form)
+        func = getattr(self.request.user, 'funcionario', None)
+        registrar_evento_auditoria(
+            self.request,
+            modulo='Vecinos',
+            accion='Registro de Vecino',
+            detalle=f"Se registró al vecino {self.object.nombre_completo} (RUT: {self.object.rut}) en {self.object.territorio.nombre}.",
+            usuario=func,
+            nivel='INFO',
+        )
+        return resp
+
 
 class VecinoUpdateView(RolesRequeridosMixin, SuccessMessageMixin, UpdateView):
-    roles_permitidos = ['ADMIN', 'DELEGADO', 'FUNCIONARIO']
+    roles_permitidos = ['ADMIN']
     model = Vecino
     form_class = VecinoForm
     template_name = 'crud/form_base.html'
@@ -1839,9 +1993,34 @@ class JuntaCreateView(RolesRequeridosMixin, SuccessMessageMixin, CreateView):
     success_message = "Junta de Vecinos registrada exitosamente."
     extra_context = {'titulo': 'Registrar Junta de Vecinos', 'url_cancelar': 'juntas_list'}
 
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        func = getattr(self.request.user, 'funcionario', None)
+        es_admin = bool(func and func.es_admin)
+        if not es_admin and func and func.delegacion_id:
+            form.fields['delegacion'].queryset = Delegacion.objects.filter(id=func.delegacion_id)
+            form.fields['delegacion'].initial = func.delegacion_id
+            form.fields['territorio'].queryset = Territorio.objects.filter(
+                delegacion_id=func.delegacion_id, activo=True
+            ).order_by('nombre')
+        return form
+
+    def form_valid(self, form):
+        resp = super().form_valid(form)
+        func = getattr(self.request.user, 'funcionario', None)
+        registrar_evento_auditoria(
+            self.request,
+            modulo='Juntas de Vecinos',
+            accion='Registro de JJVV',
+            detalle=f"Se registró la Junta de Vecinos {self.object.codigo} - {self.object.nombre} ({self.object.territorio.nombre}).",
+            usuario=func,
+            nivel='INFO',
+        )
+        return resp
+
 
 class JuntaUpdateView(RolesRequeridosMixin, SuccessMessageMixin, UpdateView):
-    roles_permitidos = ['ADMIN', 'DELEGADO', 'FUNCIONARIO']
+    roles_permitidos = ['ADMIN']
     model = JuntaVecinos
     form_class = JuntaVecinosForm
     template_name = 'crud/form_base.html'
@@ -1868,7 +2047,7 @@ class HitoCreateView(RolesRequeridosMixin, SuccessMessageMixin, CreateView):
 
 
 class HitoUpdateView(RolesRequeridosMixin, SuccessMessageMixin, UpdateView):
-    roles_permitidos = ['ADMIN', 'DELEGADO']
+    roles_permitidos = ['ADMIN']
     model = Hito
     form_class = HitoForm
     template_name = 'crud/form_base.html'
@@ -1945,17 +2124,27 @@ def actividades_list_view(request):
     es_delegado = bool(func_actual and func_actual.es_delegado)
     es_solo_funcionario = bool(func_actual and func_actual.es_solo_funcionario)
 
+    # Regla estricta: cualquier usuario (independiente de su rol) solo puede registrar actividades en SUS propias metas asignadas
+    metas_propias_qs = (
+        AsignacionMeta.objects.filter(funcionario=func_actual, activa=True).select_related('meta', 'trimestre')
+        if func_actual else AsignacionMeta.objects.none()
+    )
+
     if request.method == 'POST':
         form = ActividadRegistroForm(request.POST, request.FILES)
-        if es_solo_funcionario:
-            form.fields['meta_asignada'].queryset = AsignacionMeta.objects.filter(funcionario=func_actual, activa=True)
-        elif es_delegado and not es_admin:
-            form.fields['meta_asignada'].queryset = AsignacionMeta.objects.filter(
-                funcionario__delegacion=func_actual.delegacion, activa=True
-            )
+        form.fields['meta_asignada'].queryset = metas_propias_qs
 
         if form.is_valid():
             act = form.save(commit=False)
+            if not func_actual or act.meta_asignada.funcionario_id != func_actual.id:
+                registrar_evento_auditoria(
+                    request, 'Seguridad', 'Acceso Denegado (Propiedad)',
+                    "Intento bloqueado de registrar actividad sobre una meta asignada a otro funcionario.",
+                    usuario=func_actual, nivel='ALERTA'
+                )
+                messages.error(request, "Solo puede registrar actividades sobre metas asignadas a usted.")
+                return redirect('actividades_list')
+
             act.funcionario_autor = func_actual
             act.estado_verificacion = 'PENDIENTE'
             if act.tipo_solicitante == 'JUNTA' and act.junta_solicitante:
@@ -1982,36 +2171,35 @@ def actividades_list_view(request):
                 act.obs_etapa_2 = obs_ev
                 act.save()
 
-            BitacoraAuditoria.objects.create(
-                usuario=func_actual,
-                modulo='Actividades',
-                accion='Registro de Actividad',
-                detalle=f"Se registró la actividad {act.codigo} asociada a la meta {act.meta_asignada.meta.codigo}"
+            registrar_evento_auditoria(
+                request, 'Actividades', 'Registro de Actividad',
+                f"Se registró la actividad {act.codigo} asociada a la meta {act.meta_asignada.meta.codigo}",
+                usuario=func_actual, nivel='INFO'
             )
             messages.success(request, f"Actividad {act.codigo} registrada correctamente. Puede continuar su avance en Seguimiento.")
             return redirect('actividades_list')
         else:
-            messages.error(request, "Error al registrar la actividad. Verifique los campos y el archivo adjunto.")
+            messages.error(request, "Error al registrar la actividad. Verifique que seleccione una meta asignada a usted y revise los campos.")
     else:
         form = ActividadRegistroForm(initial={'responsable_tubo': func_actual})
-        if es_solo_funcionario:
-            form.fields['meta_asignada'].queryset = AsignacionMeta.objects.filter(funcionario=func_actual, activa=True)
-        elif es_delegado and not es_admin:
-            form.fields['meta_asignada'].queryset = AsignacionMeta.objects.filter(
-                funcionario__delegacion=func_actual.delegacion, activa=True
-            )
+        form.fields['meta_asignada'].queryset = metas_propias_qs
 
     estado_filtro = request.GET.get('estado', '')
     q = request.GET.get('q', '').strip()
-    actividades = Actividad.objects.select_related(
-        'funcionario_autor', 'meta_asignada__meta', 'hito', 'territorio',
-        'verificado_por', 'vecino_solicitante', 'junta_solicitante'
+    actividades_qs = Actividad.objects.select_related(
+        'funcionario_autor', 'responsable_tubo', 'meta_asignada__meta', 'meta_asignada__funcionario',
+        'hito', 'territorio', 'verificado_por', 'vecino_solicitante', 'junta_solicitante'
     ).prefetch_related('evidencias').order_by('-id')
 
     if es_solo_funcionario:
-        actividades = actividades.filter(funcionario_autor=func_actual)
+        actividades_qs = actividades_qs.filter(Q(funcionario_autor=func_actual) | Q(responsable_tubo=func_actual))
     elif es_delegado and not es_admin and func_actual:
-        actividades = actividades.filter(funcionario_autor__delegacion=func_actual.delegacion)
+        actividades_qs = actividades_qs.filter(
+            Q(funcionario_autor__delegacion=func_actual.delegacion) |
+            Q(responsable_tubo__delegacion=func_actual.delegacion) |
+            Q(territorio__delegacion=func_actual.delegacion)
+        )
+    actividades = actividades_qs
 
     if estado_filtro:
         actividades = actividades.filter(estado_verificacion=estado_filtro)
@@ -2025,7 +2213,12 @@ def actividades_list_view(request):
             Q(junta_solicitante__nombre__icontains=q)
         )
 
-    vecinos_qs = Vecino.objects.filter(activo=True).select_related('territorio').order_by('rut')
+    actividades = list(actividades)
+    for _a in actividades:
+        _a.puede_trabajar_actual = _es_responsable_actividad(_a, func_actual)
+        _a.responsable_trabajo_nombre = _nombre_responsable_actividad(_a)
+
+    vecinos_qs = Vecino.objects.filter(activo=True, anonimizado=False, bloqueo_datos=False).select_related('territorio').order_by('rut')
     vecinos_datos = [
         {
             'id': v.id,
@@ -2060,10 +2253,11 @@ def actividades_list_view(request):
         'vecinos_datos': vecinos_datos,
         'juntas_datos': juntas_datos,
         'territorios_modal': Territorio.objects.filter(activo=True).order_by('nombre'),
+        'tiene_metas_propias': metas_propias_qs.exists(),
     })
 
 
-@roles_requeridos('ADMIN', 'DELEGADO', 'FUNCIONARIO')
+@roles_requeridos('ADMIN')
 def actividad_editar_view(request, pk):
     act = get_object_or_404(Actividad.objects.select_related('funcionario_autor', 'meta_asignada'), pk=pk)
     func_actual = getattr(request.user, 'funcionario', None) or Funcionario.objects.first()
@@ -2199,12 +2393,24 @@ def vecino_registro_rapido_view(request):
 
 @roles_requeridos('ADMIN', 'DELEGADO', 'FUNCIONARIO')
 def adjuntar_evidencia_view(request, pk):
-    act = get_object_or_404(Actividad, pk=pk)
-    func_actual = getattr(request.user, 'funcionario', None) or Funcionario.objects.first()
-    es_admin = request.user.is_superuser or (func_actual and func_actual.es_admin)
+    act = get_object_or_404(
+        Actividad.objects.select_related('funcionario_autor', 'responsable_tubo', 'territorio', 'meta_asignada__funcionario'),
+        pk=pk
+    )
+    func_actual = getattr(request.user, 'funcionario', None)
 
-    if not es_admin and func_actual.es_solo_funcionario and act.funcionario_autor != func_actual:
-        messages.error(request, "No puede adjuntar evidencias a actividades registradas por otro funcionario.")
+    # Regla estricta: independiente del rol, SOLO el funcionario asignado puede subir evidencias o cambiar etapas 1-4
+    if not _es_responsable_actividad(act, func_actual):
+        resp_nom = _nombre_responsable_actividad(act)
+        registrar_evento_auditoria(
+            request, 'Seguridad', 'Acceso Denegado (Propiedad)',
+            f"Intento bloqueado de subir evidencia/cambiar etapa en {act.codigo} (trabajo asignado a {resp_nom}).",
+            usuario=func_actual, nivel='ALERTA'
+        )
+        messages.error(
+            request,
+            f"No puede subir evidencias ni modificar la etapa de {act.codigo} porque está asignada a {resp_nom}."
+        )
         return redirect('actividades_list')
 
     if act.bloqueada_edicion:
@@ -2212,37 +2418,142 @@ def adjuntar_evidencia_view(request, pk):
         return redirect('actividades_list')
 
     if request.method == 'POST':
-        form = SubirEvidenciaForm(request.POST, request.FILES)
-        if form.is_valid():
+        etapa_seg_raw = request.POST.get('etapa_seguimiento', '').strip()
+        etapa_seg_nueva = None
+        if etapa_seg_raw:
+            try:
+                etapa_seg_nueva = int(etapa_seg_raw)
+            except ValueError:
+                etapa_seg_nueva = -1
+            # Regla estricta en servidor: solo Etapas 1 a 4 (Etapa 5 es exclusiva de Verificación)
+            if etapa_seg_nueva not in (1, 2, 3, 4):
+                messages.error(
+                    request,
+                    "Etapa de seguimiento inválida. Solo puede seleccionar entre Etapa 1 y Etapa 4 "
+                    "(la Etapa 5 corresponde exclusivamente a la aprobación del Verificador)."
+                )
+                return redirect('actividades_list')
+
+        archivo_subido = request.FILES.get('archivo')
+        observacion = request.POST.get('observacion', '').strip()
+        etapa_anterior = act.etapa_seguimiento
+        estado_tubo_anterior = act.estado_tubo
+        hoy = timezone.localdate()
+
+        ev = None
+        if archivo_subido:
+            form = SubirEvidenciaForm(request.POST, request.FILES)
+            if not form.is_valid():
+                error_txt = "Archivo inválido. Verifique que sea imagen/PDF/Office permitido y pese menos de 15 MB."
+                if form.errors:
+                    primer_err = next(iter(form.errors.values()))
+                    if primer_err:
+                        error_txt = primer_err[0]
+                messages.error(request, error_txt)
+                return redirect('actividades_list')
             ev = form.save(commit=False)
             ev.actividad = act
             ev.autor = func_actual
             ev.save()
 
+        cambio_etapa = (etapa_seg_nueva is not None and etapa_seg_nueva != etapa_anterior)
+
+        if not ev and not cambio_etapa and not observacion:
+            messages.warning(
+                request,
+                f"Para guardar en {act.codigo}, adjunte un archivo de evidencia o cambie la etapa de seguimiento (1 a 4)."
+            )
+            return redirect('actividades_list')
+
+        # Aplicar etapa de seguimiento seleccionada (1 a 4)
+        if etapa_seg_nueva in (1, 2, 3, 4):
+            act.etapa_seguimiento = etapa_seg_nueva
+            if etapa_seg_nueva == 2:
+                if not act.fecha_etapa_2:
+                    act.fecha_etapa_2 = hoy
+                if observacion:
+                    act.obs_etapa_2 = observacion
+            elif etapa_seg_nueva == 3:
+                if not act.fecha_etapa_3:
+                    act.fecha_etapa_3 = hoy
+                if observacion:
+                    act.obs_etapa_3 = observacion
+                if act.ingresa_al_tubo and act.estado_tubo == 'PENDIENTE':
+                    act.estado_tubo = 'EN_PROCESO'
+            elif etapa_seg_nueva == 4:
+                if not act.fecha_etapa_4:
+                    act.fecha_etapa_4 = hoy
+                if observacion:
+                    act.obs_etapa_4 = observacion
+                if act.ingresa_al_tubo and act.estado_tubo in ['PENDIENTE', 'EN_PROCESO', 'VENCIDO']:
+                    act.estado_tubo = 'REALIZADO'
+        elif ev:
+            # Respaldo de compatibilidad si no se envió etapa_seguimiento
             if ev.etapa == 'PROBLEMA' and act.etapa_seguimiento < 2:
                 act.etapa_seguimiento = 2
-                act.fecha_etapa_2 = timezone.localdate()
+                act.fecha_etapa_2 = hoy
                 if ev.observacion:
                     act.obs_etapa_2 = ev.observacion
             elif ev.etapa == 'TERMINADO' and act.etapa_seguimiento < 4:
                 act.etapa_seguimiento = 4
-                act.fecha_etapa_4 = timezone.localdate()
+                act.fecha_etapa_4 = hoy
                 if ev.observacion:
                     act.obs_etapa_4 = ev.observacion
 
-            if act.estado_verificacion in ['SOLICITUD_ANTECEDENTES', 'RECHAZADA']:
-                act.estado_verificacion = 'PENDIENTE'
-            act.save()
+        if (ev or cambio_etapa) and act.estado_verificacion in ['SOLICITUD_ANTECEDENTES', 'RECHAZADA']:
+            act.estado_verificacion = 'PENDIENTE'
 
-            BitacoraAuditoria.objects.create(
-                usuario=func_actual,
-                modulo='Evidencias',
-                accion='Carga de Evidencia',
-                detalle=f"Se adjuntó evidencia {ev.codigo} ({ev.get_etapa_display()}) a la actividad {act.codigo}"
+        act.save()
+
+        if act.ingresa_al_tubo and estado_tubo_anterior != act.estado_tubo:
+            HistorialTubo.objects.create(
+                actividad=act,
+                estado_anterior=estado_tubo_anterior,
+                estado_nuevo=act.estado_tubo,
+                responsable_anterior=act.responsable_tubo,
+                responsable_nuevo=act.responsable_tubo,
+                autor=func_actual,
+                motivo_observacion=(
+                    f"Actualización desde Actividades a Etapa {act.etapa_seguimiento}/5. {observacion}"
+                ).strip(),
             )
-            messages.success(request, f"Evidencia {ev.codigo} adjuntada correctamente a la actividad {act.codigo}.")
+
+        if ev and cambio_etapa:
+            registrar_evento_auditoria(
+                request, 'Evidencias', 'Carga de Evidencia y Etapa',
+                f"Evidencia {ev.codigo} ({ev.get_etapa_display()}) adjuntada a {act.codigo}; "
+                f"etapa actualizada de {etapa_anterior}/5 a {act.etapa_seguimiento}/5.",
+                usuario=func_actual, nivel='INFO'
+            )
+            messages.success(
+                request,
+                f"Evidencia {ev.codigo} adjuntada y etapa de {act.codigo} actualizada a "
+                f"Etapa {act.etapa_seguimiento}/5 ({act.get_etapa_seguimiento_display()})."
+            )
+        elif ev:
+            registrar_evento_auditoria(
+                request, 'Evidencias', 'Carga de Evidencia',
+                f"Se adjuntó evidencia {ev.codigo} ({ev.get_etapa_display()}) a la actividad {act.codigo} "
+                f"(Etapa {act.etapa_seguimiento}/5).",
+                usuario=func_actual, nivel='INFO'
+            )
+            messages.success(
+                request,
+                f"Evidencia {ev.codigo} adjuntada correctamente a la actividad {act.codigo} (Etapa {act.etapa_seguimiento}/5)."
+            )
         else:
-            messages.error(request, "Archivo inválido. Verifique que sea imagen/PDF y pese menos de 10 MB.")
+            registrar_evento_auditoria(
+                request, 'Seguimiento', 'Actualización de Etapa',
+                f"Actividad {act.codigo} actualizada desde Actividades de Etapa {etapa_anterior}/5 "
+                f"a Etapa {act.etapa_seguimiento}/5 ({act.get_etapa_seguimiento_display()}). {observacion}".strip(),
+                usuario=func_actual, nivel='INFO'
+            )
+            messages.success(
+                request,
+                f"Etapa de seguimiento de {act.codigo} actualizada a "
+                f"Etapa {act.etapa_seguimiento}/5 ({act.get_etapa_seguimiento_display()})."
+            )
+
     return redirect('actividades_list')
 
 
@@ -2274,7 +2585,7 @@ def bandeja_verificacion_view(request):
         'estados_verificacion': Actividad.ESTADOS_VERIFICACION,
         'estado_filtro': estado_filtro,
         'funcionario_filtro': funcionario_filtro,
-        'funcionarios': Funcionario.objects.all(),
+        'funcionarios': Funcionario.objects.filter(user__is_superuser=False).order_by('nombres'),
         'resumen': resumen,
     })
 
@@ -2379,7 +2690,7 @@ def cambiar_clave_obligatorio_view(request):
             )
 
             messages.success(request, "¡Cuenta activada con éxito! Su contraseña definitiva ha sido guardada.")
-            return redirect('dashboard_inicio')
+            return redirect('admin_sgr_home' if user.is_superuser else 'dashboard_inicio')
 
     return render(request, 'cambiar_clave_obligatorio.html', {'funcionario': func})
 
@@ -2565,14 +2876,28 @@ def gestiones_sociales_view(request):
         'gestiones': gestiones,
         'vecinos': Vecino.objects.filter(activo=True, anonimizado=False, bloqueo_datos=False).order_by('nombres'),
         'q': q,
+        'func_actual_id': func_actual.id if func_actual else None,
     })
 
 
 @roles_requeridos('ADMIN', 'DELEGADO', 'FUNCIONARIO')
 def actualizar_etapa_social(request, pk):
     if request.method == 'POST':
-        gs = get_object_or_404(GestionSocial, pk=pk)
-        func_actual = getattr(request.user, 'funcionario', None) or Funcionario.objects.first()
+        gs = get_object_or_404(GestionSocial.objects.select_related('asistente_social'), pk=pk)
+        func_actual = getattr(request.user, 'funcionario', None)
+
+        # Regla estricta: solo el asistente social asignado puede actualizar fechas/etapas del caso
+        if not func_actual or gs.asistente_social_id != func_actual.id:
+            registrar_evento_auditoria(
+                request, 'Seguridad', 'Acceso Denegado (Propiedad)',
+                f"Intento bloqueado de actualizar caso social {gs.codigo} asignado a {gs.asistente_social.nombre_completo}.",
+                usuario=func_actual, nivel='ALERTA'
+            )
+            messages.error(
+                request,
+                f"No puede actualizar las etapas del caso {gs.codigo} porque está asignado a {gs.asistente_social.nombre_completo}."
+            )
+            return redirect('gestiones_sociales')
 
         fecha_v = request.POST.get('fecha_visita')
         fecha_i = request.POST.get('fecha_informe')
@@ -3008,7 +3333,7 @@ def verificar_integridad_documento_view(request, tipo, pk):
 # ==============================================================================
 # DERECHOS ARCOPB DE PROTECCIÓN DE DATOS PERSONALES (LEY N° 19.628 / N° 21.719)
 # ==============================================================================
-@roles_requeridos('ADMIN', 'DELEGADO', 'FUNCIONARIO')
+@roles_requeridos('ADMIN')
 def vecino_exportar_datos_view(request, pk):
     """Derecho de Acceso y Portabilidad (ARCOPB): exporta todos los datos del titular en JSON estructurado."""
     vecino = get_object_or_404(Vecino.objects.select_related('territorio__delegacion'), pk=pk)
@@ -3067,7 +3392,7 @@ def vecino_exportar_datos_view(request, pk):
     return resp
 
 
-@roles_requeridos('ADMIN', 'DELEGADO')
+@roles_requeridos('ADMIN')
 def vecino_toggle_bloqueo_view(request, pk):
     """Derecho de Bloqueo Temporal (ARCOPB): congela el uso activo de datos del vecino sin destruir el registro."""
     if request.method != 'POST':

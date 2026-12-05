@@ -5,7 +5,11 @@
         <div class="small text-muted">
             <i class="bi bi-shield-check text-success me-1"></i>
             <strong>Protección de Datos Personales (Ley N° 19.628 y Ley N° 21.719):</strong>
-            Desde este directorio puede ejercer los derechos <strong>ARCOPB</strong> del titular (Exportar/Portabilidad JSON, Bloqueo Temporal y Supresión/Anonimización sin perder estadísticas).
+            {% if request.user.is_superuser or request.user.funcionario.es_admin %}
+                Desde este directorio puede ejercer los derechos <strong>ARCOPB</strong> del titular (Exportar/Portabilidad JSON, Bloqueo Temporal y Supresión/Anonimización sin perder estadísticas).
+            {% else %}
+                Puede <strong>consultar el directorio y registrar nuevos vecinos</strong>. La edición, rectificación y gestión de derechos ARCOPB son exclusivas del Administrador.
+            {% endif %}
         </div>
         <a href="{% url 'politica_privacidad' %}" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.74rem;">
             <i class="bi bi-book me-1"></i>Política de Privacidad
@@ -15,12 +19,25 @@
 
 <div class="muni-card animate-fade-up delay-1">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 border-bottom pb-3">
-        <h4 class="fw-bold mb-0" style="color: var(--muni-granate);"><i class="bi bi-person-vcard-fill me-2"></i>Directorio de Vecinos</h4>
-        <a href="{% url 'vecinos_crear' %}" class="btn-muni" data-tour="vecinos-btn-nuevo"><i class="bi bi-plus-circle-fill"></i> Registrar Vecino</a>
+        <div>
+            <h4 class="fw-bold mb-0" style="color: var(--muni-granate);"><i class="bi bi-person-vcard-fill me-2"></i>Directorio de Vecinos</h4>
+            {% if not request.user.is_superuser and not request.user.funcionario.es_admin %}
+                <span class="badge bg-light text-secondary border mt-1"><i class="bi bi-person-plus me-1"></i>Alta y Consulta (Edición solo Admin)</span>
+            {% endif %}
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <span id="countTablaVecinos" class="badge bg-light text-muted border small"></span>
+            <div class="input-group input-group-sm sgr-live-filter-group">
+                <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                <input type="text" class="form-control" placeholder="Buscar por RUT, nombre o territorio..."
+                       data-sgr-live-table="#tablaVecinos" data-sgr-live-count="#countTablaVecinos">
+            </div>
+            <a href="{% url 'vecinos_crear' %}" class="btn-muni" data-tour="vecinos-btn-nuevo"><i class="bi bi-plus-circle-fill"></i> Registrar Vecino</a>
+        </div>
     </div>
 
     <div class="table-responsive" data-tour="vecinos-tabla">
-        <table class="table-muni">
+        <table class="table-muni" id="tablaVecinos">
             <thead>
                 <tr>
                     <th>RUT</th>
@@ -28,7 +45,9 @@
                     <th>Teléfono</th>
                     <th>Territorio</th>
                     <th>Estado / Privacidad</th>
-                    <th>Acciones y Derechos ARCOPB</th>
+                    {% if request.user.is_superuser or request.user.funcionario.es_admin %}
+                        <th>Acciones y Derechos ARCOPB</th>
+                    {% endif %}
                 </tr>
             </thead>
             <tbody>
@@ -49,6 +68,7 @@
                             <span class="badge bg-secondary">Inactivo</span>
                         {% endif %}
                     </td>
+                    {% if request.user.is_superuser or request.user.funcionario.es_admin %}
                     <td>
                         <div class="d-flex flex-wrap gap-1">
                             {% if not v.anonimizado %}
@@ -59,7 +79,7 @@
                             <a href="{% url 'vecino_exportar_datos' v.id %}" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Derecho de Acceso y Portabilidad (Exportar JSON)">
                                 <i class="bi bi-filetype-json me-1"></i>JSON
                             </a>
-                            {% if not v.anonimizado and request.user.is_superuser or not v.anonimizado and request.user.funcionario.es_admin or not v.anonimizado and request.user.funcionario.es_delegado %}
+                            {% if not v.anonimizado %}
                                 <form method="post" action="{% url 'vecino_toggle_bloqueo' v.id %}" class="d-inline">
                                     {% csrf_token %}
                                     <button type="submit" class="btn btn-sm {% if v.bloqueo_datos %}btn-outline-success{% else %}btn-outline-warning text-dark{% endif %} py-0 px-2"
@@ -67,8 +87,6 @@
                                         <i class="bi {% if v.bloqueo_datos %}bi-unlock-fill{% else %}bi-lock-fill{% endif %}"></i>
                                     </button>
                                 </form>
-                            {% endif %}
-                            {% if not v.anonimizado and request.user.is_superuser or not v.anonimizado and request.user.funcionario.es_admin %}
                                 <form method="post" action="{% url 'vecino_anonimizar' v.id %}" class="d-inline"
                                       onsubmit="return confirm('¿Confirma la ANONIMIZACIÓN DEFINITIVA de {{ v.nombre_completo|escapejs }} ({{ v.rut|escapejs }}) conforme a la Ley N° 21.719? Esta acción suprime sus datos personales preservando las métricas estadísticas y no se puede deshacer.');">
                                     {% csrf_token %}
@@ -79,9 +97,14 @@
                             {% endif %}
                         </div>
                     </td>
+                    {% endif %}
                 </tr>
                 {% empty %}
-                <tr><td colspan="6" class="text-center py-4 text-muted">No hay vecinos registrados.</td></tr>
+                <tr>
+                    <td colspan="{% if request.user.is_superuser or request.user.funcionario.es_admin %}6{% else %}5{% endif %}" class="text-center py-4 text-muted">
+                        No hay vecinos registrados.
+                    </td>
+                </tr>
                 {% endfor %}
             </tbody>
         </table>

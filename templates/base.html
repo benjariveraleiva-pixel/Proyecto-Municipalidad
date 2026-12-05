@@ -14,6 +14,8 @@
     <!-- Driver.js + Estilos Tour Virtual SGR -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css">
     <link rel="stylesheet" href="{% static 'css/sgr_tour.css' %}?v=20261203d">
+    <!-- Buscador en Vivo SGR (Filtros y Tablas KPI) -->
+    <link rel="stylesheet" href="{% static 'css/sgr_live_select.css' %}?v=20261205b">
     {% if sgr_session_guard_json %}
     <script>
         (function() {
@@ -53,10 +55,150 @@
                  style="width: 185px; max-width: 100%; height: auto; object-fit: unset; border-radius: 12px; border: 2px solid rgba(255, 255, 255, 0.25); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);">
         </div>
 
+        {% if request.user.is_superuser %}
+        <!-- ==================== SIDEBAR EXCLUSIVO SUPERUSUARIO (SOLO PANEL ADMIN) ==================== -->
+        <div class="delegacion-selector-box" data-tour="sidebar-delegacion">
+            <small><i class="bi bi-shield-lock-fill me-1"></i>Modo Sistema</small>
+            <strong>Panel Exclusivo Admin</strong>
+        </div>
+
+        <ul class="sidebar-menu" data-tour="sidebar-menu">
+            <li class="sidebar-section-label">Panel Principal</li>
+            <li>
+                <a href="{% url 'admin_sgr_home' %}" class="sidebar-link {% if request.resolver_match.url_name == 'admin_sgr_home' %}active{% endif %}">
+                    <i class="bi bi-speedometer2"></i>
+                    <span>Centro de Administración</span>
+                </a>
+            </li>
+
+            <li class="sidebar-section-label">Cuentas y Accesos</li>
+            <li>
+                <a href="{% url 'admin_sgr_list' 'usuarios' %}" class="sidebar-link {% if slug == 'usuarios' %}active{% endif %}">
+                    <i class="bi bi-person-lock"></i>
+                    <span>Usuarios del Sistema</span>
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'admin_sgr_list' 'funcionarios' %}" class="sidebar-link {% if slug == 'funcionarios' %}active{% endif %}">
+                    <i class="bi bi-person-badge-fill"></i>
+                    <span>Funcionarios</span>
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'admin_sgr_list' 'roles' %}" class="sidebar-link {% if slug == 'roles' %}active{% endif %}">
+                    <i class="bi bi-shield-check"></i>
+                    <span>Roles</span>
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'admin_sgr_list' 'grupos' %}" class="sidebar-link {% if slug == 'grupos' %}active{% endif %}">
+                    <i class="bi bi-people-fill"></i>
+                    <span>Grupos</span>
+                </a>
+            </li>
+
+            <li class="sidebar-section-label">Estructura y Catálogos</li>
+            <li>
+                <a href="{% url 'admin_sgr_list' 'delegaciones' %}" class="sidebar-link {% if slug == 'delegaciones' %}active{% endif %}">
+                    <i class="bi bi-building-fill"></i>
+                    <span>Delegaciones</span>
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'admin_sgr_list' 'territorios' %}" class="sidebar-link {% if slug == 'territorios' %}active{% endif %}">
+                    <i class="bi bi-geo-alt-fill"></i>
+                    <span>Territorios</span>
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'admin_sgr_list' 'cargos' %}" class="sidebar-link {% if slug == 'cargos' %}active{% endif %}">
+                    <i class="bi bi-briefcase-fill"></i>
+                    <span>Cargos</span>
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'admin_sgr_list' 'trimestres' %}" class="sidebar-link {% if slug == 'trimestres' %}active{% endif %}">
+                    <i class="bi bi-calendar-range-fill"></i>
+                    <span>Trimestres</span>
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'admin_sgr_list' 'metas' %}" class="sidebar-link {% if slug == 'metas' %}active{% endif %}">
+                    <i class="bi bi-bullseye"></i>
+                    <span>Metas</span>
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'admin_sgr_list' 'asignacion-metas' %}" class="sidebar-link {% if slug == 'asignacion-metas' %}active{% endif %}">
+                    <i class="bi bi-sliders"></i>
+                    <span>Asignación de Metas</span>
+                </a>
+            </li>
+
+            <li class="sidebar-section-label">Registros y Operación</li>
+            <li>
+                <a href="{% url 'admin_sgr_list' 'vecinos' %}" class="sidebar-link {% if slug == 'vecinos' %}active{% endif %}">
+                    <i class="bi bi-person-vcard-fill"></i>
+                    <span>Vecinos</span>
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'admin_sgr_list' 'juntas-vecinos' %}" class="sidebar-link {% if slug == 'juntas-vecinos' %}active{% endif %}">
+                    <i class="bi bi-houses-fill"></i>
+                    <span>Juntas de Vecinos</span>
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'admin_sgr_list' 'hitos' %}" class="sidebar-link {% if slug == 'hitos' %}active{% endif %}">
+                    <i class="bi bi-flag-fill"></i>
+                    <span>Hitos</span>
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'admin_sgr_list' 'actividades' %}" class="sidebar-link {% if slug == 'actividades' %}active{% endif %}">
+                    <i class="bi bi-list-check"></i>
+                    <span>Actividades</span>
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'admin_sgr_list' 'tubo-cartas' %}" class="sidebar-link {% if slug == 'tubo-cartas' %}active{% endif %}">
+                    <i class="bi bi-envelope-paper-fill"></i>
+                    <span>Tubo de Cartas</span>
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'admin_sgr_list' 'gestiones-sociales' %}" class="sidebar-link {% if slug == 'gestiones-sociales' %}active{% endif %}">
+                    <i class="bi bi-heart-pulse-fill"></i>
+                    <span>Gestiones Sociales</span>
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'admin_sgr_list' 'evidencias' %}" class="sidebar-link {% if slug == 'evidencias' %}active{% endif %}">
+                    <i class="bi bi-paperclip"></i>
+                    <span>Evidencias</span>
+                </a>
+            </li>
+
+            <li class="sidebar-section-label">Auditoría</li>
+            <li>
+                <a href="{% url 'admin_sgr_list' 'bitacora-auditoria' %}" class="sidebar-link {% if slug == 'bitacora-auditoria' %}active{% endif %}">
+                    <i class="bi bi-journal-text"></i>
+                    <span>Bitácora de Auditoría</span>
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'admin_sgr_list' 'historial-tubo' %}" class="sidebar-link {% if slug == 'historial-tubo' %}active{% endif %}">
+                    <i class="bi bi-clock-history"></i>
+                    <span>Historial del Tubo</span>
+                </a>
+            </li>
+        </ul>
+        {% else %}
+        <!-- ==================== SIDEBAR MUNICIPAL (POR ROL) ==================== -->
         <div class="delegacion-selector-box" data-tour="sidebar-delegacion">
             <small><i class="bi bi-geo-alt-fill me-1"></i>Delegación Activa</small>
             <strong>
-                {% if request.user.is_superuser or request.user.funcionario.es_admin %}
+                {% if request.user.funcionario.es_admin %}
                     Todas las Delegaciones
                 {% else %}
                     {{ request.user.funcionario.delegacion.nombre|default:"La Serena" }}
@@ -73,7 +215,7 @@
                 </a>
             </li>
 
-            {% if request.user.is_superuser or request.user.funcionario.puede_asignar_metas %}
+            {% if request.user.funcionario.puede_asignar_metas %}
             <li>
                 <a href="{% url 'asignacion_metas' %}" class="sidebar-link {% if 'asignacion_meta' in request.resolver_match.url_name %}active{% endif %}">
                     <i class="bi bi-bullseye"></i>
@@ -82,11 +224,11 @@
             </li>
             {% endif %}
 
-            {% if request.user.is_superuser or request.user.funcionario.puede_operar_flujos or request.user.funcionario.puede_verificar %}
+            {% if request.user.funcionario.puede_operar_flujos or request.user.funcionario.puede_verificar %}
             <li class="sidebar-section-label">Operación y Flujos</li>
             {% endif %}
 
-            {% if request.user.is_superuser or request.user.funcionario.puede_operar_flujos %}
+            {% if request.user.funcionario.puede_operar_flujos %}
             <li>
                 <a href="{% url 'actividades_list' %}" class="sidebar-link {% if 'actividades' in request.resolver_match.url_name or 'actividad_' in request.resolver_match.url_name %}active{% endif %}">
                     <i class="bi bi-list-check"></i>
@@ -95,7 +237,7 @@
             </li>
             {% endif %}
 
-            {% if request.user.is_superuser or request.user.funcionario.puede_operar_flujos or request.user.funcionario.puede_verificar %}
+            {% if request.user.funcionario.puede_operar_flujos or request.user.funcionario.puede_verificar %}
             <li>
                 <a href="{% url 'seguimiento_list' %}" class="sidebar-link {% if 'seguimiento' in request.resolver_match.url_name %}active{% endif %}">
                     <i class="bi bi-diagram-3-fill"></i>
@@ -110,7 +252,7 @@
             </li>
             {% endif %}
 
-            {% if request.user.is_superuser or request.user.funcionario.puede_operar_flujos %}
+            {% if request.user.funcionario.puede_operar_flujos %}
             <li>
                 <a href="{% url 'tubo_cartas' %}" class="sidebar-link {% if request.resolver_match.url_name == 'tubo_cartas' %}active{% endif %}">
                     <i class="bi bi-envelope-paper-fill"></i>
@@ -131,11 +273,11 @@
             </li>
             {% endif %}
 
-            {% if request.user.is_superuser or request.user.funcionario.puede_verificar or request.user.funcionario.puede_ver_reportes %}
+            {% if request.user.funcionario.puede_verificar or request.user.funcionario.puede_ver_reportes %}
             <li class="sidebar-section-label">Revisión y Respaldo</li>
             {% endif %}
 
-            {% if request.user.is_superuser or request.user.funcionario.puede_verificar %}
+            {% if request.user.funcionario.puede_verificar %}
             <li>
                 <a href="{% url 'bandeja_verificacion' %}" class="sidebar-link {% if 'verificacion' in request.resolver_match.url_name %}active{% endif %}">
                     <i class="bi bi-patch-check-fill"></i>
@@ -144,7 +286,7 @@
             </li>
             {% endif %}
 
-            {% if request.user.is_superuser or request.user.funcionario.puede_ver_reportes %}
+            {% if request.user.funcionario.puede_ver_reportes %}
             <li>
                 <a href="{% url 'reportes_bitacora' %}" class="sidebar-link {% if request.resolver_match.url_name == 'reportes_bitacora' %}active{% endif %}">
                     <i class="bi bi-bar-chart-line-fill"></i>
@@ -153,11 +295,13 @@
             </li>
             {% endif %}
 
-            {% if request.user.is_superuser or request.user.funcionario.puede_operar_flujos or request.user.funcionario.puede_gestionar_usuarios %}
-            <li class="sidebar-section-label">Mantenedores (CRUD)</li>
+            {% if request.user.funcionario.puede_operar_flujos or request.user.funcionario.puede_gestionar_usuarios %}
+            <li class="sidebar-section-label">
+                {% if request.user.funcionario.es_admin %}Mantenedores (CRUD){% else %}Directorios (Alta y Consulta){% endif %}
+            </li>
             {% endif %}
 
-            {% if request.user.is_superuser or request.user.funcionario.puede_operar_flujos %}
+            {% if request.user.funcionario.puede_operar_flujos %}
             <li>
                 <a href="{% url 'vecinos_list' %}" class="sidebar-link {% if 'vecinos' in request.resolver_match.url_name %}active{% endif %}">
                     <i class="bi bi-person-vcard-fill"></i>
@@ -172,7 +316,7 @@
             </li>
             {% endif %}
 
-            {% if request.user.is_superuser or request.user.funcionario.puede_gestionar_usuarios %}
+            {% if request.user.funcionario.puede_gestionar_usuarios %}
             <li>
                 <a href="{% url 'funcionarios_list' %}" class="sidebar-link {% if 'funcionarios' in request.resolver_match.url_name %}active{% endif %}">
                     <i class="bi bi-person-badge-fill"></i>
@@ -180,25 +324,21 @@
                 </a>
             </li>
             {% endif %}
-
-            {% if request.user.is_superuser %}
-            <li class="sidebar-section-label">Desarrollador</li>
-            <li>
-                <a href="{% url 'admin_sgr_home' %}" class="sidebar-link {% if 'admin_sgr' in request.resolver_match.url_name %}active{% endif %}">
-                    <i class="bi bi-gear-fill"></i>
-                    <span>Centro de Administración</span>
-                </a>
-            </li>
-            {% endif %}
         </ul>
+        {% endif %}
     </aside>
 
     <!-- ==================== BARRA SUPERIOR (TOPBAR) ==================== -->
     <header class="muni-topbar" data-tour="topbar-barra">
         <div class="topbar-title" data-tour="topbar-titulo">
-            <span>Sistema de Gestión de Resultados (SGR)</span>
-            {% if trimestre_activo %}
-                <span class="topbar-badge">{{ trimestre_activo.nombre }} · {{ trimestre_activo.anio }}</span>
+            {% if request.user.is_superuser %}
+                <span>Panel de Administración del Sistema (SGR)</span>
+                <span class="topbar-badge">Acceso Exclusivo Superusuario</span>
+            {% else %}
+                <span>Sistema de Gestión de Resultados (SGR)</span>
+                {% if trimestre_activo %}
+                    <span class="topbar-badge">{{ trimestre_activo.nombre }} · {{ trimestre_activo.anio }}</span>
+                {% endif %}
             {% endif %}
         </div>
 
@@ -209,7 +349,7 @@
             <span class="badge bg-white bg-opacity-25 text-white fw-semibold px-2 py-1" style="font-size: 0.72rem;">
                 <i class="bi bi-shield-lock-fill me-1"></i>
                 {% if request.user.is_superuser %}
-                    Desarrollador
+                    Superusuario
                 {% else %}
                     {{ request.user.funcionario.etiqueta_roles|default:"Usuario" }}
                 {% endif %}
@@ -219,10 +359,18 @@
                 <i class="bi bi-person-circle fs-4"></i>
                 <div class="lh-1">
                     <div class="fw-bold" style="font-size: 0.85rem;">
-                        {{ request.user.funcionario.nombre_completo|default:request.user.username }}
+                        {% if request.user.is_superuser %}
+                            {{ request.user.username }}
+                        {% else %}
+                            {{ request.user.funcionario.nombre_completo|default:request.user.username }}
+                        {% endif %}
                     </div>
                     <small class="text-white-50" style="font-size: 0.72rem;">
-                        {{ request.user.funcionario.cargo.nombre|default:"Desarrollador" }} · {{ request.user.funcionario.delegacion.nombre|default:"La Serena" }}
+                        {% if request.user.is_superuser %}
+                            Administración Técnica · Panel Admin
+                        {% else %}
+                            {{ request.user.funcionario.cargo.nombre|default:"Usuario" }} · {{ request.user.funcionario.delegacion.nombre|default:"La Serena" }}
+                        {% endif %}
                     </small>
                 </div>
             </div>
@@ -413,11 +561,12 @@
             }
         };
     </script>
+    <script src="{% static 'js/sgr_live_select.js' %}?v=20261205b"></script>
     {% block extra_js %}{% endblock %}
     {% if sgr_tour_config %}
         <script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js"></script>
         <script src="{% static 'js/sgr_tour_guiones.js' %}?v=20261203d"></script>
-        <script src="{% static 'js/sgr_tour_engine.js' %}?v=20261203d"></script>
+        <script src="{% static 'js/sgr_tour_engine.js' %}?v=20261205c"></script>
     {% endif %}
 </body>
 </html>

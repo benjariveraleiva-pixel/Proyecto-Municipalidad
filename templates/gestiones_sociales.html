@@ -21,13 +21,13 @@
             <input type="hidden" name="crear_gestion" value="1">
             <div class="col-md-4">
                 <label class="small fw-bold">Vecino Solicitante *</label>
-                <select name="vecino" class="form-select form-select-sm" required>
+                <select name="vecino" class="form-select form-select-sm" data-sgr-live-select="true" data-placeholder="Buscar vecino por RUT o nombre..." required>
                     <option value="">Seleccione al vecino registrado...</option>
                     {% for v in vecinos %}
                         <option value="{{ v.id }}">{{ v.rut }} - {{ v.nombre_completo }}</option>
                     {% endfor %}
                 </select>
-                <small class="text-muted" style="font-size: 0.7rem;">Si no aparece, debe registrarlo en "Vecinos y Juntas"</small>
+                <small class="text-muted" style="font-size: 0.7rem;">Si no aparece, puede registrarlo en "Vecinos" y volver a seleccionarlo.</small>
             </div>
             <div class="col-md-8">
                 <label class="small fw-bold">Requerimiento o Problema *</label>
@@ -63,7 +63,10 @@
                             <small class="text-muted"><i class="bi bi-person-vcard me-1"></i>{{ g.vecino.rut }}</small><br>
                             <span class="badge bg-light text-dark border mt-1">{{ g.territorio.nombre }}</span>
                         </td>
-                        <td>{{ g.requerimiento }}</td>
+                        <td>
+                            <div>{{ g.requerimiento }}</div>
+                            <small class="text-muted"><i class="bi bi-person-badge me-1"></i>Responsable: {{ g.asistente_social.nombre_completo }}</small>
+                        </td>
                         <td>
                             <div class="text-center p-2 border rounded {% if g.dias_demora > 15 and g.estado != 'BENEFICIO_ENTREGADO' and g.estado != 'RECHAZADA' %}bg-danger text-white{% else %}bg-light{% endif %}">
                                 <h5 class="mb-0 fw-bold">{{ g.dias_demora }}</h5>
@@ -86,6 +89,7 @@
                             {% endif %}
                         </td>
                         <td>
+                            {% if g.asistente_social_id == func_actual_id %}
                             <button type="button" class="btn btn-sm btn-outline-secondary w-100" data-bs-toggle="modal" data-bs-target="#modalEtapa{{ g.id }}">
                                 <i class="bi bi-pencil-square"></i> Fechas
                             </button>
@@ -129,6 +133,11 @@
                                     </div>
                                 </div>
                             </div>
+                            {% else %}
+                            <span class="badge bg-light text-secondary border py-2 px-2 d-block text-wrap" style="font-size: 0.72rem;">
+                                <i class="bi bi-person-lock me-1"></i>Asignado a {{ g.asistente_social.nombre_completo }} · Solo lectura
+                            </span>
+                            {% endif %}
                         </td>
                     </tr>
                 {% empty %}

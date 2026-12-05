@@ -46,6 +46,8 @@
                     <label class="form-label small fw-bold text-muted mb-1">Delegación</label>
                     {% if puede_filtrar_delegacion %}
                         <select name="delegacion" class="form-select form-select-sm"
+                                data-sgr-live-select="true"
+                                data-placeholder="Buscar delegación..."
                                 onchange="const f = this.form.querySelector('select[name=\'funcionario\']'); if (f) f.value = ''; this.form.submit();">
                             <option value="">Todas las delegaciones</option>
                             {% for delg in delegaciones_lista %}
@@ -65,7 +67,10 @@
                 {% if not es_vista_personal %}
                 <div class="col-md-4">
                     <label class="form-label small fw-bold text-muted mb-1">Funcionario</label>
-                    <select name="funcionario" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <select name="funcionario" class="form-select form-select-sm"
+                            data-sgr-live-select="true"
+                            data-placeholder="Buscar funcionario por nombre o cargo..."
+                            onchange="this.form.submit()">
                         <option value="">Todos los funcionarios</option>
                         {% for f in funcionarios_lista %}
                             <option value="{{ f.id }}" {% if filtro_funcionario == f.id|stringformat:"s" %}selected{% endif %}>
