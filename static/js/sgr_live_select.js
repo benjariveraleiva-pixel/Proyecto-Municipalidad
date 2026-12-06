@@ -518,8 +518,12 @@
         if (instanciaAbierta) instanciaAbierta.reposicionar();
     });
 
-    window.addEventListener('scroll', function () {
-        if (instanciaAbierta) instanciaAbierta.reposicionar();
+    window.addEventListener('scroll', function (ev) {
+        if (!instanciaAbierta) return;
+        if (ev && ev.target && instanciaAbierta.panel && instanciaAbierta.panel.contains(ev.target)) {
+            return;
+        }
+        instanciaAbierta.reposicionar();
     }, true);
 
     document.addEventListener('DOMContentLoaded', function () {

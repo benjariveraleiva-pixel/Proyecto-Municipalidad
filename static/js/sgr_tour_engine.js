@@ -93,10 +93,13 @@
             if (resp.ok) {
                 Object.keys(vistosState).forEach(k => delete vistosState[k]);
                 cerrarCentroAyuda();
-                if (CONFIG.url_name === 'dashboard_inicio') {
+                const esSuper = Boolean(CONFIG.permisos && CONFIG.permisos.is_superuser);
+                const homeUrlName = esSuper ? 'admin_sgr_home' : 'dashboard_inicio';
+                const homeRuta = esSuper ? CONFIG.rutas.admin_sgr_home : CONFIG.rutas.dashboard_inicio;
+                if (CONFIG.url_name === homeUrlName) {
                     mostrarModalBienvenida();
                 } else {
-                    window.location.href = CONFIG.rutas.dashboard_inicio + '?bienvenida=1';
+                    window.location.href = homeRuta + '?bienvenida=1';
                 }
             }
         } catch (err) {

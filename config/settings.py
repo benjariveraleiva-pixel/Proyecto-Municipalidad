@@ -6,6 +6,7 @@ Configuración endurecida conforme a Ley N° 21.663 (ANCI), Ley N° 21.719 y DS 
 
 import os
 from pathlib import Path
+import django
 from decouple import config
 import pymysql
 pymysql.install_as_MySQLdb()
@@ -110,18 +111,28 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 CSRF_FAILURE_VIEW = 'sgr.error_handlers.error_csrf_view'
 
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
-        "OPTIONS": {
-            "host": "smtp.gmail.com",
-            "port": 587,
-            "use_tls": True,
-            "username": config('EMAIL_HOST_USER', default=''),
-            "password": config('EMAIL_HOST_PASSWORD', default=''),
+DEFAULT_FROM_EMAIL = config('EMAIL_HOST_USER', default='sgr@laserena.cl')
+
+if django.VERSION >= (6, 0):
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "OPTIONS": {
+                "host": config('EMAIL_HOST', default='smtp.gmail.com'),
+                "port": config('EMAIL_PORT', default=587, cast=int),
+                "use_tls": True,
+                "username": config('EMAIL_HOST_USER', default=''),
+                "password": config('EMAIL_HOST_PASSWORD', default=''),
+            }
         }
     }
-}
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_HOST = config('EMAIL_HOST', default='smtp.gmail.com')
+    EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
+    EMAIL_USE_TLS = True
+    EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
+    EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
 
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 SESSION_COOKIE_AGE = 1800

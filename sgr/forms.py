@@ -54,6 +54,17 @@ class CompromisoTuboForm(forms.ModelForm):
             'fecha_compromiso': forms.DateInput(attrs={'type': 'date', 'class': 'form-control form-control-sm'}),
         }
 
+    def clean(self):
+        cleaned = super().clean()
+        f_act = cleaned.get('fecha_actividad')
+        f_comp = cleaned.get('fecha_compromiso')
+        if f_act and f_comp and f_comp < f_act:
+            self.add_error(
+                'fecha_compromiso',
+                'La fecha de compromiso no puede ser anterior a la fecha de la actividad.'
+            )
+        return cleaned
+
 
 class TuboCartaForm(forms.ModelForm):
     class Meta:
@@ -122,6 +133,14 @@ class TuboCartaForm(forms.ModelForm):
                 except forms.ValidationError as exc:
                     self.add_error('archivo_pdf', exc)
             cleaned['materia'] = materia
+
+        f_ing = cleaned.get('fecha_ingreso')
+        f_resp = cleaned.get('fecha_respuesta_compromiso')
+        if f_ing and f_resp and f_resp < f_ing:
+            self.add_error(
+                'fecha_respuesta_compromiso',
+                'La fecha de respuesta comprometida no puede ser anterior a la fecha de ingreso.'
+            )
         return cleaned
 
 
@@ -192,6 +211,17 @@ class HitoForm(forms.ModelForm):
             'responsables': forms.SelectMultiple(attrs={'class': 'form-select'}),
             'estado': forms.Select(attrs={'class': 'form-select'}),
         }
+
+    def clean(self):
+        cleaned = super().clean()
+        f_ini = cleaned.get('fecha_inicio')
+        f_fin = cleaned.get('fecha_termino')
+        if f_ini and f_fin and f_fin < f_ini:
+            self.add_error(
+                'fecha_termino',
+                'La fecha de término del hito no puede ser anterior a la fecha de inicio.'
+            )
+        return cleaned
 
 
 class FuncionarioCreateForm(forms.ModelForm):
@@ -344,6 +374,14 @@ class ActividadRegistroForm(forms.ModelForm):
             if not nombre:
                 self.add_error('solicitante_nombre', "Debe indicar el nombre del solicitante.")
 
+        f_act = cleaned.get('fecha_actividad')
+        f_comp = cleaned.get('fecha_compromiso')
+        if f_act and f_comp and f_comp < f_act:
+            self.add_error(
+                'fecha_compromiso',
+                'La fecha de compromiso no puede ser anterior a la fecha de la actividad.'
+            )
+
         return cleaned
 
 
@@ -400,6 +438,14 @@ class ActividadEditarForm(forms.ModelForm):
                     cleaned['solicitante_nombre'] = junta.nombre
         else:
             cleaned['junta_solicitante'] = None
+
+        f_act = cleaned.get('fecha_actividad')
+        f_comp = cleaned.get('fecha_compromiso')
+        if f_act and f_comp and f_comp < f_act:
+            self.add_error(
+                'fecha_compromiso',
+                'La fecha de compromiso no puede ser anterior a la fecha de la actividad.'
+            )
         return cleaned
 
 

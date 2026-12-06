@@ -200,8 +200,12 @@ def validar_archivo_seguro(archivo, extensiones_permitidas=EXTENSIONES_EVIDENCIA
         lista_str = ', '.join(e.upper().lstrip('.') for e in extensiones_permitidas)
         raise ValidationError(f"Formato no permitido ({ext or 'sin extensión'}). Solo se aceptan: {lista_str}.")
 
+    tamano = getattr(archivo, 'size', 0)
+    if tamano <= 0:
+        raise ValidationError("El archivo seleccionado está vacío (0 bytes) y no es válido.")
+
     max_bytes = max_mb * 1024 * 1024
-    if getattr(archivo, 'size', 0) > max_bytes:
+    if tamano > max_bytes:
         raise ValidationError(f"El archivo supera el límite máximo permitido de {max_mb} MB.")
 
     firmas = MAGIC_BYTES_MAP.get(ext)
@@ -219,7 +223,7 @@ def validar_archivo_seguro(archivo, extensiones_permitidas=EXTENSIONES_EVIDENCIA
                     archivo.seek(pos)
                 except Exception:
                     pass
-        if cabecera and not any(cabecera.startswith(f) for f in firmas):
+        if not cabecera or not any(cabecera.startswith(f) for f in firmas):
             raise ValidationError(
                 f"El contenido binario del archivo no corresponde a un documento {ext.upper().lstrip('.')} legítimo."
             )

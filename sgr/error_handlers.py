@@ -141,7 +141,14 @@ class ManejoErroresSGRMiddleware:
         except Exception as exc:
             return self._manejar_excepcion(request, exc)
 
-        if response.status_code >= 400 and not getattr(response, '_es_error_sgr', False):
+        content_type = (response.get('Content-Type') or '').lower()
+        es_json_o_ajax = (
+            content_type.startswith('application/json')
+            or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+            or request.path.startswith(('/api/', '/archivos/verificar-integridad/', '/vecinos/registro-rapido/'))
+        )
+
+        if response.status_code >= 400 and not getattr(response, '_es_error_sgr', False) and not es_json_o_ajax:
             # Si falló un middleware interno (como SessionMiddleware) con 500 por caída de MySQL
             if response.status_code == 500 and _base_datos_caida():
                 titulo, mensaje = ERROR_BASE_DATOS

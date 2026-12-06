@@ -1260,12 +1260,14 @@ def seguimiento_list_view(request):
             Q(funcionario_autor__delegacion_id=delegacion_filtro)
         )
 
+    c_e1 = qs_base.filter(etapa_seguimiento=1).count()
+    c_e2 = qs_base.filter(etapa_seguimiento=2).count()
+    c_e3 = qs_base.filter(etapa_seguimiento=3).count()
+    c_e4 = qs_base.filter(etapa_seguimiento=4).count()
+    c_e5 = qs_base.filter(etapa_seguimiento=5).count()
     resumen_etapas = {
-        'etapa_1': qs_base.filter(etapa_seguimiento=1).count(),
-        'etapa_2': qs_base.filter(etapa_seguimiento=2).count(),
-        'etapa_3': qs_base.filter(etapa_seguimiento=3).count(),
-        'etapa_4': qs_base.filter(etapa_seguimiento=4).count(),
-        'etapa_5': qs_base.filter(etapa_seguimiento=5).count(),
+        'e1': c_e1, 'e2': c_e2, 'e3': c_e3, 'e4': c_e4, 'e5': c_e5,
+        'etapa_1': c_e1, 'etapa_2': c_e2, 'etapa_3': c_e3, 'etapa_4': c_e4, 'etapa_5': c_e5,
     }
 
     actividades = qs_base
@@ -1288,6 +1290,7 @@ def seguimiento_list_view(request):
     return render(request, 'seguimiento_list.html', {
         'actividades': actividades,
         'resumen_etapas': resumen_etapas,
+        'pasos_lista': [1, 2, 3, 4, 5],
         'etapas_choices': Actividad.ETAPAS_SEGUIMIENTO,
         'tipos_solicitante': Actividad.TIPOS_SOLICITANTE,
         'delegaciones': Delegacion.objects.filter(activa=True).order_by('nombre'),
@@ -1798,6 +1801,10 @@ def cambiar_estado_compromiso(request, pk):
             return redirect('tubo_compromisos')
 
         # El usuario SÍ es el responsable asignado: puede actualizar estado y (si Admin/Delegado) reasignar
+        estados_tubo_validos = {cod for cod, _ in Actividad.ESTADOS_TUBO}
+        if nuevo_estado_req and nuevo_estado_req not in estados_tubo_validos:
+            messages.error(request, "Estado de compromiso no válido.")
+            return redirect('tubo_compromisos')
         nuevo_estado = nuevo_estado_req or comp.estado_tubo
         if nuevo_resp_id and (es_admin or es_delegado):
             nuevo_resp = Funcionario.objects.filter(id=nuevo_resp_id, estado='ACTIVO').first()
@@ -1840,8 +1847,16 @@ def tubo_cartas_view(request):
     func_actual = getattr(request.user, 'funcionario', None)
     es_admin = request.user.is_superuser or (func_actual and func_actual.es_admin)
 
+    def _acotar_form_carta(f):
+        if not es_admin and func_actual and func_actual.delegacion_id:
+            f.fields['delegacion'].queryset = Delegacion.objects.filter(id=func_actual.delegacion_id)
+            f.fields['responsable_seguimiento'].queryset = Funcionario.objects.filter(
+                estado='ACTIVO', user__is_superuser=False, delegacion_id=func_actual.delegacion_id
+            ).order_by('nombres')
+        return f
+
     if request.method == 'POST':
-        form = TuboCartaForm(request.POST, request.FILES)
+        form = _acotar_form_carta(TuboCartaForm(request.POST, request.FILES))
         if form.is_valid():
             carta = form.save()
             if func_actual:
@@ -1856,10 +1871,10 @@ def tubo_cartas_view(request):
         else:
             messages.error(request, "No se pudo registrar la carta. Revise los campos marcados en el formulario.")
     else:
-        form = TuboCartaForm(initial={
+        form = _acotar_form_carta(TuboCartaForm(initial={
             'delegacion': func_actual.delegacion if func_actual else None,
             'tipo_documento': 'ESCRITA',
-        })
+        }))
 
     estado_filtro = request.GET.get('estado', '')
     cartas = TuboCarta.objects.select_related('delegacion', 'responsable_seguimiento').order_by('-id')
@@ -1896,7 +1911,11 @@ def cambiar_estado_carta(request, pk):
             )
             return redirect('tubo_cartas')
 
-        nuevo_estado = request.POST.get('nuevo_estado')
+        nuevo_estado = (request.POST.get('nuevo_estado') or '').strip()
+        estados_carta_validos = {cod for cod, _ in TuboCarta.ESTADOS_CARTA}
+        if nuevo_estado not in estados_carta_validos:
+            messages.error(request, "Estado de carta no válido.")
+            return redirect('tubo_cartas')
         pronunciamiento = request.POST.get('pronunciamiento', '').strip()
 
         estado_ant = carta.estado
@@ -1944,6 +1963,10 @@ class VecinoCreateView(RolesRequeridosMixin, SuccessMessageMixin, CreateView):
         if not es_admin:
             # Bloqueo temporal ARCOPB es exclusivo del Administrador
             form.fields.pop('bloqueo_datos', None)
+            if func and func.delegacion_id:
+                form.fields['territorio'].queryset = Territorio.objects.filter(
+                    delegacion_id=func.delegacion_id, activo=True
+                ).order_by('nombre')
         return form
 
     def form_valid(self, form):
@@ -2068,6 +2091,21 @@ class HitoCreateView(RolesRequeridosMixin, SuccessMessageMixin, CreateView):
     success_url = reverse_lazy('hitos_list')
     success_message = "Hito programado exitosamente."
     extra_context = {'titulo': 'Programar Nuevo Hito', 'url_cancelar': 'hitos_list'}
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        func = getattr(self.request.user, 'funcionario', None)
+        es_admin = self.request.user.is_superuser or bool(func and func.es_admin)
+        if not es_admin and func and func.delegacion_id:
+            form.fields['delegacion'].queryset = Delegacion.objects.filter(id=func.delegacion_id)
+            form.fields['delegacion'].initial = func.delegacion_id
+            form.fields['territorio'].queryset = Territorio.objects.filter(
+                delegacion_id=func.delegacion_id, activo=True
+            ).order_by('nombre')
+            form.fields['responsables'].queryset = Funcionario.objects.filter(
+                estado='ACTIVO', user__is_superuser=False, delegacion_id=func.delegacion_id
+            ).order_by('nombres')
+        return form
 
 
 class HitoUpdateView(RolesRequeridosMixin, SuccessMessageMixin, UpdateView):
@@ -2774,9 +2812,15 @@ def recuperar_clave_view(request):
                     titulo_detalles='Datos de la Solicitud',
                     boton_texto='Ir a la Plataforma SGR',
                 )
-            except Exception as e:
-                messages.error(request, f"Error SMTP: {e}")
-                return render(request, 'recuperar_clave.html')
+            except Exception as exc:
+                registrar_evento_auditoria(
+                    request,
+                    modulo='Seguridad',
+                    accion='Error Envío Recuperación',
+                    detalle=f"Fallo SMTP al enviar código de recuperación a {func.correo}: {str(exc)[:180]}",
+                    usuario=func,
+                    nivel='ADVERTENCIA',
+                )
 
             BitacoraAuditoria.objects.create(
                 usuario=func,
@@ -2900,7 +2944,13 @@ def gestiones_sociales_view(request):
         vecino_id = request.POST.get('vecino')
         requerimiento = request.POST.get('requerimiento', '').strip()
 
-        vecino_obj = get_object_or_404(Vecino, id=vecino_id)
+        if not requerimiento:
+            messages.error(request, "Debe indicar el requerimiento o problema del vecino.")
+            return redirect('gestiones_sociales')
+
+        vecino_obj = get_object_or_404(
+            Vecino, id=vecino_id, activo=True, anonimizado=False, bloqueo_datos=False
+        )
 
         nueva_gs = GestionSocial.objects.create(
             vecino=vecino_obj,
@@ -3064,9 +3114,27 @@ def reportes_bitacora_view(request):
 def exportar_reporte_csv(request):
     tipo = request.GET.get('tipo', 'actividades').strip()
     func_actual = getattr(request.user, 'funcionario', None)
-    es_admin_o_verif = request.user.is_superuser or (func_actual and (func_actual.es_admin or func_actual.es_verificador))
+    es_admin = request.user.is_superuser or bool(func_actual and func_actual.es_admin)
+    es_admin_o_verif = es_admin or bool(func_actual and func_actual.es_verificador)
 
-    delegacion_nombre = func_actual.delegacion.nombre if func_actual and func_actual.delegacion else 'General La Serena'
+    nombre_seguro = tipo if tipo in ('actividades', 'bitacora', 'sociales', 'incidentes_anci') else 'actividades'
+
+    if nombre_seguro == 'incidentes_anci' and not es_admin:
+        registrar_evento_auditoria(
+            request,
+            modulo='Seguridad',
+            accion='Acceso Denegado (Informe ANCI)',
+            detalle=f"Usuario {request.user.username} intentó descargar el Informe de Incidentes ANCI sin rol Administrador.",
+            usuario=func_actual,
+            nivel='ALERTA',
+        )
+        messages.error(request, "Acceso restringido: el Informe de Incidentes ANCI es exclusivo del perfil Administrador.")
+        return redirect('reportes_bitacora')
+
+    if es_admin_o_verif:
+        delegacion_nombre = 'Todas las Delegaciones (Global)'
+    else:
+        delegacion_nombre = func_actual.delegacion.nombre if func_actual and func_actual.delegacion else 'General La Serena'
     trimestre_activo = Trimestre.objects.order_by('-anio', '-numero').first()
     trimestre_str = f"{trimestre_activo.nombre} ({trimestre_activo.anio})" if trimestre_activo else '2026'
     fecha_gen = timezone.localtime(timezone.now()).strftime('%d/%m/%Y %H:%M:%S')
@@ -3075,13 +3143,11 @@ def exportar_reporte_csv(request):
     registrar_evento_auditoria(
         request,
         modulo='Reportes y Bitácora',
-        accion=f'Exportación CSV ({tipo})',
-        detalle=f"Descarga de reporte '{tipo}' (alcance: {delegacion_nombre}).",
+        accion=f'Exportación CSV ({nombre_seguro})',
+        detalle=f"Descarga de reporte '{nombre_seguro}' (alcance: {delegacion_nombre}).",
         usuario=func_actual,
         nivel='INFO',
     )
-
-    nombre_seguro = tipo if tipo in ('actividades', 'bitacora', 'sociales', 'incidentes_anci') else 'actividades'
     response = HttpResponse(content_type='text/csv; charset=utf-8-sig')
     response['Content-Disposition'] = f'attachment; filename="reporte_{nombre_seguro}_sgr.csv"'
     writer = csv.writer(response, delimiter=';')
