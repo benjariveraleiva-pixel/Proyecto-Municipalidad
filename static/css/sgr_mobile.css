@@ -1,0 +1,705 @@
+/* ==========================================================================
+   SGR Municipalidad de La Serena — Rediseño Responsivo Móvil (< 992px)
+   Escala proporcionada, grillas compactas 2x2, sesión visible y navegación app.
+   No modifica ningún estilo de escritorio (>= 992px).
+   ========================================================================== */
+
+/* Base de componentes exclusivos móviles (ocultos en desktop vía d-lg-none / d-md-none) */
+.sgr-sidebar-close-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(0, 0, 0, 0.2);
+    color: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.sgr-sidebar-close-btn:hover {
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.sgr-sidebar-session-box {
+    margin: 0.65rem 0.9rem 0.1rem 0.9rem;
+    padding: 0.65rem 0.75rem;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+}
+
+.sgr-sidebar-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(212, 175, 55, 0.65);
+    color: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+}
+
+.sgr-mobile-trim-tag {
+    font-size: 0.64rem;
+    color: rgba(255, 255, 255, 0.75);
+    white-space: nowrap;
+}
+
+.sgr-sidebar-mobile-footer {
+    padding: 0.65rem 0.9rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(0, 0, 0, 0.18);
+}
+
+.sgr-sidebar-logout-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #FFFFFF;
+    text-decoration: none;
+    font-size: 0.78rem;
+    font-weight: 700;
+    transition: background-color 0.15s ease;
+}
+
+.sgr-sidebar-logout-link:hover {
+    background: rgba(255, 255, 255, 0.22);
+    color: #FFFFFF;
+}
+
+.sgr-mobile-session {
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    flex: 1;
+    gap: 2px;
+    line-height: 1.15;
+}
+
+.sgr-mobile-session-top {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+}
+
+.sgr-mobile-brand {
+    font-weight: 800;
+    font-size: 0.78rem;
+    letter-spacing: 0.45px;
+    color: #FFFFFF;
+    flex-shrink: 0;
+}
+
+.sgr-mobile-role-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 2px 7px;
+    border-radius: 50px;
+    background: rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(212, 175, 55, 0.65);
+    color: #FFFFFF;
+    font-size: 0.66rem;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sgr-mobile-role-pill i {
+    font-size: 0.65rem;
+    color: var(--muni-gold, #D4AF37);
+    flex-shrink: 0;
+}
+
+.sgr-mobile-role-pill span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sgr-mobile-session-user {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.69rem;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.88);
+    min-width: 0;
+}
+
+.sgr-mobile-session-user i {
+    font-size: 0.72rem;
+    flex-shrink: 0;
+    opacity: 0.9;
+}
+
+.sgr-mobile-session-user span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ==========================================================================
+   TABLET Y MÓVIL (< 992px): Menú lateral tipo app drawer compacto
+   ========================================================================== */
+@media (max-width: 991.98px) {
+    .muni-sidebar {
+        width: min(272px, 84vw);
+        transform: translateX(-104%);
+        z-index: 1045;
+        box-shadow: 8px 0 30px rgba(15, 23, 42, 0.35);
+    }
+
+    .muni-sidebar.sidebar-open {
+        transform: translateX(0);
+    }
+
+    .muni-sidebar .sidebar-brand {
+        padding: 12px 14px !important;
+    }
+
+    .muni-sidebar .sgr-sidebar-logo-img {
+        width: 118px !important;
+        border-radius: 10px !important;
+    }
+
+    .muni-sidebar .delegacion-selector-box {
+        margin: 0.55rem 0.9rem 0.25rem 0.9rem;
+        padding: 0.5rem 0.75rem;
+    }
+
+    .muni-sidebar .delegacion-selector-box small {
+        font-size: 0.64rem;
+    }
+
+    .muni-sidebar .delegacion-selector-box strong {
+        font-size: 0.84rem;
+    }
+
+    .muni-sidebar .sidebar-menu {
+        padding: 0.45rem 0.65rem 0.75rem 0.65rem;
+    }
+
+    .muni-sidebar .sidebar-section-label {
+        font-size: 0.63rem;
+        padding: 0.55rem 0.75rem 0.2rem 0.75rem;
+    }
+
+    .muni-sidebar .sidebar-link {
+        padding: 0.54rem 0.8rem;
+        font-size: 0.83rem;
+        gap: 10px;
+        border-radius: 9px;
+        margin-bottom: 2px;
+    }
+
+    .muni-sidebar .sidebar-link i {
+        font-size: 1rem;
+    }
+
+    .muni-sidebar .sidebar-link:hover {
+        transform: none;
+    }
+
+    .muni-topbar {
+        left: 0 !important;
+    }
+
+    .muni-main {
+        left: 0 !important;
+        margin-left: 0 !important;
+    }
+}
+
+/* ==========================================================================
+   CELULAR (< 768px): Rediseño integral compacto y proporcionado
+   ========================================================================== */
+@media (max-width: 767.98px) {
+    :root {
+        --topbar-height: 58px;
+    }
+
+    /* 1. Barra superior compacta (58px) */
+    .muni-topbar {
+        height: var(--topbar-height);
+        padding: 0 0.65rem;
+        gap: 0.4rem;
+        box-shadow: 0 3px 12px rgba(74, 8, 16, 0.22);
+    }
+
+    .topbar-title {
+        flex: 1;
+        min-width: 0;
+        gap: 8px;
+        overflow: hidden;
+    }
+
+    .sgr-mobile-menu-btn {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        font-size: 1.2rem;
+    }
+
+    .sgr-help-btn {
+        width: 31px;
+        height: 31px;
+        font-size: 0.9rem;
+        border-width: 1.5px;
+    }
+
+    .sgr-logout-btn {
+        padding: 0.26rem 0.52rem !important;
+        font-size: 0.74rem !important;
+        border-radius: 8px !important;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        line-height: 1.1;
+    }
+
+    /* 2. Lienzo principal y ritmo de espaciado */
+    .muni-main {
+        top: var(--topbar-height) !important;
+        padding: 0.75rem 0.7rem 1.8rem 0.7rem !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .muni-main .mb-4 {
+        margin-bottom: 0.8rem !important;
+    }
+
+    .muni-main .pb-3 {
+        padding-bottom: 0.65rem !important;
+    }
+
+    .muni-main .mb-3 {
+        margin-bottom: 0.65rem !important;
+    }
+
+    .muni-main .row.g-4 {
+        --bs-gutter-x: 0.65rem;
+        --bs-gutter-y: 0.65rem;
+    }
+
+    .muni-main .row.g-3 {
+        --bs-gutter-x: 0.55rem;
+        --bs-gutter-y: 0.55rem;
+    }
+
+    /* 3. Tarjetas y tipografía proporcionada para celular */
+    .muni-card {
+        padding: 0.85rem 0.9rem !important;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+
+    .muni-card:hover {
+        transform: none;
+    }
+
+    .muni-main h4 {
+        font-size: 1.02rem !important;
+        line-height: 1.28;
+    }
+
+    .muni-main h5 {
+        font-size: 0.93rem !important;
+        line-height: 1.3;
+    }
+
+    .muni-main h6 {
+        font-size: 0.84rem !important;
+        line-height: 1.3;
+    }
+
+    .muni-main h2 {
+        font-size: 1.38rem !important;
+        line-height: 1.15;
+    }
+
+    .muni-main h3 {
+        font-size: 1.22rem !important;
+        line-height: 1.15;
+    }
+
+    .muni-main small,
+    .muni-main .small {
+        font-size: 0.75rem;
+    }
+
+    /* 4. Botones proporcionales (sin partirse en 2 filas feas) */
+    .btn-muni,
+    .btn-muni-outline {
+        padding: 0.44rem 0.78rem;
+        font-size: 0.78rem;
+        border-radius: 8px;
+        gap: 5px;
+        white-space: nowrap;
+        justify-content: center;
+    }
+
+    .btn-muni:hover,
+    .btn-muni-outline:hover {
+        transform: none;
+    }
+
+    /* 5. Encabezado del Dashboard Principal */
+    [data-tour="dash-encabezado"] {
+        gap: 0.65rem !important;
+    }
+
+    [data-tour="dash-encabezado"] img {
+        height: 40px !important;
+        width: auto;
+        border-radius: 7px !important;
+    }
+
+    [data-tour="dash-encabezado"] > .d-flex:first-child {
+        gap: 0.65rem !important;
+        align-items: flex-start !important;
+    }
+
+    [data-tour="dash-encabezado"] > .d-flex:last-child {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem !important;
+        width: 100%;
+    }
+
+    [data-tour="dash-encabezado"] > .d-flex:last-child > a {
+        width: 100%;
+    }
+
+    /* 6. Filtros del Dashboard: más compactos */
+    [data-tour="dash-filtros"] .form-label,
+    [data-tour="dash-busqueda-tubo"] .form-label,
+    [data-tour="kpi-filtros"] .form-label {
+        font-size: 0.72rem;
+        margin-bottom: 0.2rem !important;
+    }
+
+    .form-control-sm,
+    .form-select-sm,
+    .sgr-ls-trigger {
+        min-height: 34px;
+        font-size: 0.81rem;
+    }
+
+    /* 7. GRILLA COMPACTA 2x2 PARA LAS 4 TARJETAS KPI DEL DASHBOARD */
+    [data-tour="dash-kpis"] .row > [class*="col-"] {
+        flex: 0 0 50%;
+        max-width: 50%;
+    }
+
+    [data-tour="dash-kpis"] .muni-card {
+        padding: 0.72rem 0.75rem !important;
+        flex-direction: column;
+        align-items: flex-start !important;
+        justify-content: space-between !important;
+        position: relative;
+        gap: 2px;
+    }
+
+    [data-tour="dash-kpis"] .kpi-icon-circle {
+        position: absolute;
+        top: 0.65rem;
+        right: 0.65rem;
+        width: 30px;
+        height: 30px;
+        font-size: 0.92rem;
+        border-radius: 8px;
+    }
+
+    [data-tour="dash-kpis"] .muni-card > div:first-child {
+        width: 100%;
+        padding-right: 34px;
+    }
+
+    [data-tour="dash-kpis"] .muni-card span.small {
+        font-size: 0.69rem;
+        line-height: 1.2;
+        display: block;
+    }
+
+    [data-tour="dash-kpis"] .muni-card h2 {
+        font-size: 1.32rem !important;
+        margin-top: 0.2rem !important;
+        margin-bottom: 0.15rem !important;
+    }
+
+    [data-tour="dash-kpis"] .muni-card small {
+        font-size: 0.66rem;
+        line-height: 1.2;
+    }
+
+    [data-tour="dash-kpis"] .kpi-ver-detalle {
+        font-size: 0.67rem;
+        display: inline-block;
+        margin-top: 2px;
+    }
+
+    /* 8. Sub-dashboards KPI: pestañas deslizables y tarjetas compactas 2+1 */
+    [data-tour="kpi-nav-tabs"] {
+        flex-wrap: nowrap !important;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 4px;
+        gap: 0.4rem !important;
+        scrollbar-width: none;
+    }
+
+    [data-tour="kpi-nav-tabs"]::-webkit-scrollbar {
+        display: none;
+    }
+
+    [data-tour="kpi-nav-tabs"] .btn {
+        white-space: nowrap;
+        flex-shrink: 0;
+        font-size: 0.74rem;
+        padding: 0.3rem 0.65rem;
+    }
+
+    [data-tour="kpi-cump-tarjetas"] .row > [class*="col-"],
+    [data-tour="kpi-aprob-tarjetas"] .row > [class*="col-"],
+    [data-tour="kpi-pend-tarjetas"] .row > [class*="col-"],
+    [data-tour="kpi-venc-tarjetas"] .row > [class*="col-"] {
+        flex: 0 0 50%;
+        max-width: 50%;
+    }
+
+    [data-tour="kpi-cump-tarjetas"] .row > [class*="col-"]:last-child,
+    [data-tour="kpi-aprob-tarjetas"] .row > [class*="col-"]:last-child,
+    [data-tour="kpi-pend-tarjetas"] .row > [class*="col-"]:last-child,
+    [data-tour="kpi-venc-tarjetas"] .row > [class*="col-"]:last-child {
+        flex: 0 0 100%;
+        max-width: 100%;
+    }
+
+    /* 9. Grillas compactas 2x2 para Verificador, Juntas y Reportes */
+    [data-tour="verif-tarjetas"] .row > [class*="col-"],
+    [data-tour="juntas-kpis"] .row > [class*="col-"],
+    [data-tour="rep-resumen"] .row > [class*="col-"] {
+        flex: 0 0 50%;
+        max-width: 50%;
+    }
+
+    [data-tour="verif-tarjetas"] .muni-card,
+    [data-tour="juntas-kpis"] .muni-card,
+    [data-tour="rep-resumen"] .muni-card {
+        padding: 0.65rem 0.75rem !important;
+    }
+
+    /* 10. Seguimiento 5 Etapas: cinta horizontal deslizable en vez de 5 bloques apilados */
+    [data-tour="seg-tarjetas-etapas"] .row {
+        flex-wrap: nowrap !important;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 4px;
+        scroll-snap-type: x proximity;
+        scrollbar-width: none;
+    }
+
+    [data-tour="seg-tarjetas-etapas"] .row::-webkit-scrollbar {
+        display: none;
+    }
+
+    [data-tour="seg-tarjetas-etapas"] .row > .col-md {
+        flex: 0 0 auto;
+        width: 142px;
+        scroll-snap-align: start;
+    }
+
+    [data-tour="seg-tarjetas-etapas"] .muni-card {
+        padding: 0.65rem 0.7rem !important;
+    }
+
+    [data-tour="seg-tarjetas-etapas"] small {
+        font-size: 0.68rem;
+        line-height: 1.2;
+    }
+
+    /* 11. Gráficos Chart.js: altura equilibrada para pantallas de celular */
+    .muni-card div[style*="height: 260px"],
+    .muni-card div[style*="height: 290px"],
+    .muni-card div[style*="height: 240px"] {
+        height: 210px !important;
+    }
+
+    /* 12. Semáforo de funcionarios compacto */
+    [data-tour="dash-semaforo"] .p-3 {
+        padding: 0.65rem 0.75rem !important;
+    }
+
+    [data-tour="dash-semaforo"] .fs-3 {
+        font-size: 1.35rem !important;
+    }
+
+    [data-tour="dash-semaforo"] .fs-5 {
+        font-size: 0.98rem !important;
+    }
+
+    [data-tour="dash-semaforo"] .semaforo-dot {
+        width: 13px;
+        height: 13px;
+    }
+
+    /* 13. Buscadores con ancho fijo en desktop -> 100% limpios en móvil */
+    .sgr-live-filter-group,
+    [data-tour="act-filtros"],
+    [data-tour="act-filtros"] .input-group,
+    [data-tour="act-filtros"] select,
+    [data-tour="seg-filtros"],
+    [data-tour="seg-filtros"] input,
+    [data-tour="seg-filtros"] select,
+    [data-tour="verif-filtros"],
+    [data-tour="verif-filtros"] > *,
+    [data-tour="func-buscador"] {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+    }
+
+    [data-tour="verif-filtros"] {
+        flex-direction: column;
+    }
+
+    /* 14. Tarjetas de Actividades y Evidencias */
+    .sgr-act-card {
+        padding: 0.8rem 0.85rem;
+        border-radius: 11px;
+    }
+
+    .sgr-act-header {
+        padding-bottom: 0.55rem;
+        margin-bottom: 0.65rem;
+        gap: 0.45rem;
+    }
+
+    .sgr-act-code {
+        font-size: 0.86rem;
+    }
+
+    .sgr-act-chip {
+        font-size: 0.71rem;
+        padding: 0.2rem 0.48rem;
+    }
+
+    .sgr-act-upload-box,
+    .sgr-act-locked-box {
+        padding: 0.7rem;
+        border-radius: 10px;
+    }
+
+    /* 15. Tablas con scroll horizontal fluido y celdas compactas */
+    .table-responsive {
+        border-radius: 10px;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .table-muni thead th {
+        font-size: 0.68rem;
+        padding: 0.6rem 0.65rem;
+        white-space: nowrap;
+    }
+
+    .table-muni tbody td {
+        font-size: 0.79rem;
+        padding: 0.62rem 0.65rem;
+    }
+
+    .badge-estado {
+        padding: 3px 8px;
+        font-size: 0.7rem;
+    }
+
+    .sgr-tubo-inline-form {
+        grid-template-columns: 1fr;
+        min-width: 220px;
+    }
+
+    /* 16. Modales, Lector de Cartas y Tour Virtual en celular */
+    .modal-dialog {
+        margin: 0.55rem;
+    }
+
+    .modal-body.p-4 {
+        padding: 0.95rem !important;
+    }
+
+    .carta-hoja-papel {
+        padding: 1rem 1.05rem;
+        font-size: 0.86rem;
+        line-height: 1.6;
+        min-height: 160px;
+    }
+
+    .carta-pdf-iframe {
+        height: 52vh;
+        min-height: 310px;
+    }
+
+    .sgr-welcome-header {
+        padding: 1.1rem 1.15rem;
+    }
+
+    .sgr-welcome-logo {
+        width: 48px;
+        height: 48px;
+    }
+
+    .sgr-help-drawer {
+        width: min(360px, 92vw);
+    }
+
+    .driver-popover.sgr-driver-popover {
+        max-width: calc(100vw - 24px) !important;
+        min-width: 0 !important;
+        padding: 14px 15px 12px 15px;
+    }
+
+    .driver-popover.sgr-driver-popover .driver-popover-title {
+        font-size: 0.92rem;
+    }
+
+    .driver-popover.sgr-driver-popover .driver-popover-description {
+        font-size: 0.8rem;
+    }
+
+    /* Alertas Flash */
+    .muni-main > .alert {
+        padding: 0.65rem 2.2rem 0.65rem 0.85rem;
+        font-size: 0.8rem;
+        margin-bottom: 0.75rem;
+        border-radius: 10px;
+    }
+}
+
+/* Teléfonos muy angostos (< 380px): solo ícono en botón Salir para dar más aire al rol */
+@media (max-width: 379.98px) {
+    .sgr-logout-btn span {
+        display: none;
+    }
+
+    .sgr-logout-btn {
+        padding: 0.3rem 0.48rem !important;
+    }
+}

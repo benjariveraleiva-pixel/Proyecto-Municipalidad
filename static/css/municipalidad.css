@@ -468,3 +468,11 @@ body {
         padding: 1.05rem;
     }
 }
+
+@media (max-width: 575.98px) {
+    .security-card,
+    .mfa-card {
+        padding: 1.45rem 1.2rem !important;
+        border-radius: 14px !important;
+    }
+}

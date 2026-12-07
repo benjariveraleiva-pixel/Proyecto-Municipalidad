@@ -16,6 +16,8 @@
     <link rel="stylesheet" href="{% static 'css/sgr_tour.css' %}?v=20261205d">
     <!-- Buscador en Vivo SGR (Filtros y Tablas KPI) -->
     <link rel="stylesheet" href="{% static 'css/sgr_live_select.css' %}?v=20261205b">
+    <!-- Rediseño Responsivo Móvil SGR (< 992px) -->
+    <link rel="stylesheet" href="{% static 'css/sgr_mobile.css' %}?v=20261207b">
     {% if sgr_session_guard_json %}
     <script>
         (function() {
@@ -53,9 +55,41 @@
 
     <!-- ==================== MENÚ LATERAL (SIDEBAR POR ROL) ==================== -->
     <aside class="muni-sidebar" id="sgrSidebarNav" data-tour="sidebar-completo">
-        <div class="sidebar-brand" style="justify-content: center; height: auto; padding: 18px 16px;">
+        <div class="sidebar-brand position-relative" style="justify-content: center; height: auto; padding: 18px 16px;">
             <img src="{% static 'img/logo_rojo.jpg' %}" alt="Escudo Ilustre Municipalidad de La Serena"
+                 class="sgr-sidebar-logo-img"
                  style="width: 185px; max-width: 100%; height: auto; object-fit: unset; border-radius: 12px; border: 2px solid rgba(255, 255, 255, 0.25); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);">
+            <button type="button" id="btnCerrarSidebarMobile" class="sgr-sidebar-close-btn d-lg-none" aria-label="Cerrar menú">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+
+        <!-- Ficha de sesión activa en menú móvil (< 992px) -->
+        <div class="sgr-sidebar-session-box d-lg-none">
+            <div class="d-flex align-items-center gap-2">
+                <span class="sgr-sidebar-avatar"><i class="bi bi-person-fill"></i></span>
+                <div class="min-w-0 flex-grow-1 lh-sm">
+                    <div class="fw-bold text-white text-truncate" style="font-size: 0.82rem;">
+                        {% if request.user.is_superuser %}
+                            {{ request.user.username }}
+                        {% else %}
+                            {{ request.user.funcionario.nombre_completo|default:request.user.username }}
+                        {% endif %}
+                    </div>
+                    <div class="text-white-50 text-truncate" style="font-size: 0.69rem;">
+                        @{{ request.user.username }}{% if not request.user.is_superuser and request.user.funcionario.cargo %} · {{ request.user.funcionario.cargo.nombre }}{% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="mt-2 d-flex align-items-center justify-content-between gap-2">
+                <span class="sgr-mobile-role-pill">
+                    <i class="bi bi-shield-lock-fill"></i>
+                    <span>{% if request.user.is_superuser %}Superusuario{% else %}{{ request.user.funcionario.etiqueta_roles|default:"Usuario" }}{% endif %}</span>
+                </span>
+                {% if not request.user.is_superuser and trimestre_activo %}
+                    <span class="sgr-mobile-trim-tag">{{ trimestre_activo.nombre }}</span>
+                {% endif %}
+            </div>
         </div>
 
         {% if request.user.is_superuser %}
@@ -329,6 +363,13 @@
             {% endif %}
         </ul>
         {% endif %}
+
+        <div class="sgr-sidebar-mobile-footer d-lg-none">
+            <a href="{% url 'logout' %}" class="sgr-sidebar-logout-link" onclick="try{sessionStorage.removeItem('sgr_window_token');}catch(e){}">
+                <i class="bi bi-box-arrow-right"></i>
+                <span>Cerrar sesión (@{{ request.user.username }})</span>
+            </a>
+        </div>
     </aside>
 
     <!-- ==================== BARRA SUPERIOR (TOPBAR) ==================== -->
@@ -337,18 +378,35 @@
             <button type="button" id="btnToggleSidebarMobile" class="sgr-mobile-menu-btn d-lg-none" aria-label="Abrir menú de navegación" aria-expanded="false">
                 <i class="bi bi-list"></i>
             </button>
+
+            <!-- Encabezado móvil compacto (< 768px): Rol y sesión activa siempre visibles -->
+            <div class="sgr-mobile-session d-flex d-md-none">
+                <div class="sgr-mobile-session-top">
+                    <span class="sgr-mobile-brand">SGR</span>
+                    <span class="sgr-mobile-role-pill">
+                        <i class="bi bi-shield-lock-fill"></i>
+                        <span>{% if request.user.is_superuser %}Superusuario{% else %}{{ request.user.funcionario.etiqueta_roles|default:"Usuario" }}{% endif %}</span>
+                    </span>
+                </div>
+                <div class="sgr-mobile-session-user">
+                    <i class="bi bi-person-circle"></i>
+                    <span>{% if request.user.is_superuser %}{{ request.user.username }} · Panel Admin{% else %}{{ request.user.funcionario.nombre_completo|default:request.user.username }} (@{{ request.user.username }}){% endif %}</span>
+                </div>
+            </div>
+
+            <!-- Título institucional completo en Tablet / Escritorio (>= 768px) -->
             {% if request.user.is_superuser %}
-                <span>Panel de Administración del Sistema (SGR)</span>
+                <span class="d-none d-md-inline">Panel de Administración del Sistema (SGR)</span>
                 <span class="topbar-badge">Acceso Exclusivo Superusuario</span>
             {% else %}
-                <span>Sistema de Gestión de Resultados (SGR)</span>
+                <span class="d-none d-md-inline">Sistema de Gestión de Resultados (SGR)</span>
                 {% if trimestre_activo %}
                     <span class="topbar-badge">{{ trimestre_activo.nombre }} · {{ trimestre_activo.anio }}</span>
                 {% endif %}
             {% endif %}
         </div>
 
-        <div class="d-flex align-items-center gap-2 gap-lg-3 topbar-right-actions">
+        <div class="d-flex align-items-center gap-2 gap-lg-3 topbar-right-actions flex-shrink-0">
             <button type="button" id="btnCentroAyudaSGR" class="sgr-help-btn" data-tour="topbar-ayuda" title="Centro de Ayuda y Tutoriales Interactivos" aria-label="Abrir Centro de Ayuda">
                 <i class="bi bi-question-lg"></i>
             </button>
@@ -361,7 +419,7 @@
                 {% endif %}
             </span>
 
-            <div class="d-none d-sm-flex align-items-center gap-2 border-start ps-3 border-light border-opacity-25" data-tour="topbar-usuario">
+            <div class="d-none d-md-flex align-items-center gap-2 border-start ps-3 border-light border-opacity-25" data-tour="topbar-usuario">
                 <i class="bi bi-person-circle fs-4"></i>
                 <div class="lh-1">
                     <div class="fw-bold" style="font-size: 0.85rem;">
@@ -380,8 +438,8 @@
                     </small>
                 </div>
             </div>
-            <a href="{% url 'logout' %}" class="btn btn-sm btn-light fw-bold ms-2" style="color: var(--muni-granate);" title="Cerrar sesión" onclick="try{sessionStorage.removeItem('sgr_window_token');}catch(e){}">
-                <i class="bi bi-box-arrow-right"></i> Salir
+            <a href="{% url 'logout' %}" class="btn btn-sm btn-light fw-bold ms-1 ms-md-2 text-nowrap flex-shrink-0 sgr-logout-btn" style="color: var(--muni-granate);" title="Cerrar sesión" onclick="try{sessionStorage.removeItem('sgr_window_token');}catch(e){}">
+                <i class="bi bi-box-arrow-right"></i> <span>Salir</span>
             </a>
         </div>
     </header>
@@ -570,6 +628,7 @@
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             var btnMenu = document.getElementById('btnToggleSidebarMobile');
+            var btnCerrar = document.getElementById('btnCerrarSidebarMobile');
             var sidebar = document.getElementById('sgrSidebarNav');
             var backdrop = document.getElementById('sgrSidebarBackdrop');
             if (!btnMenu || !sidebar || !backdrop) return;
@@ -583,6 +642,7 @@
                 backdrop.classList.toggle('open', abierto);
                 btnMenu.setAttribute('aria-expanded', abierto ? 'true' : 'false');
             });
+            if (btnCerrar) btnCerrar.addEventListener('click', cerrarMenuMovil);
             backdrop.addEventListener('click', cerrarMenuMovil);
             sidebar.querySelectorAll('.sidebar-link').forEach(function(link) {
                 link.addEventListener('click', cerrarMenuMovil);
