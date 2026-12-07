@@ -570,6 +570,50 @@ class Actividad(models.Model):
     def evidencias_terminadas(self):
         return self.evidencias.filter(etapa='TERMINADO')
 
+    @property
+    def esta_cerrada_o_finalizada(self):
+        return (
+            self.estado_verificacion in ['APROBADA_PONDERA', 'APROBADA_NO_PONDERA', 'ANULADA']
+            or self.estado_tubo == 'CERRADO'
+        )
+
+    @property
+    def esta_vencida(self):
+        if self.esta_cerrada_o_finalizada:
+            return False
+        if self.estado_tubo == 'VENCIDO':
+            return True
+        if self.fecha_compromiso and timezone.localdate() > self.fecha_compromiso:
+            return True
+        return False
+
+    @property
+    def puede_dictaminar_final(self):
+        if self.esta_cerrada_o_finalizada:
+            return False
+        return self.etapa_seguimiento == 5 or self.esta_vencida
+
+    @property
+    def dias_plazo_info(self):
+        if self.esta_cerrada_o_finalizada:
+            return None
+        if self.fecha_compromiso:
+            hoy = timezone.localdate()
+            delta = (self.fecha_compromiso - hoy).days
+            if delta > 1:
+                return {'estado': 'EN_PLAZO', 'dias': delta, 'texto': f"Quedan {delta} días"}
+            if delta == 1:
+                return {'estado': 'EN_PLAZO', 'dias': 1, 'texto': "Queda 1 día"}
+            if delta == 0:
+                return {'estado': 'EN_PLAZO', 'dias': 0, 'texto': "Vence hoy"}
+            dias_atraso = abs(delta)
+            if dias_atraso == 1:
+                return {'estado': 'VENCIDA', 'dias': 1, 'texto': "Vencida hace 1 día"}
+            return {'estado': 'VENCIDA', 'dias': dias_atraso, 'texto': f"Vencida hace {dias_atraso} días"}
+        if self.estado_tubo == 'VENCIDO':
+            return {'estado': 'VENCIDA', 'dias': 0, 'texto': "Vencida"}
+        return None
+
     def __str__(self):
         return f"{self.codigo} - {self.descripcion[:50]}"
 
@@ -664,6 +708,12 @@ class Evidencia(models.Model):
         ('TERMINADO', 'Evidencia Terminada (Después)'),
         ('GENERAL', 'Respaldo General'),
     ]
+    ESTADOS_REVISION = [
+        ('PENDIENTE', 'Pendiente de Revisión'),
+        ('APROBADA', 'Aprobada'),
+        ('OBSERVADA', 'Solicita Antecedentes'),
+        ('RECHAZADA', 'Rechazada'),
+    ]
     codigo = models.CharField(max_length=30, unique=True, editable=False)
     actividad = models.ForeignKey(Actividad, on_delete=models.CASCADE, related_name='evidencias')
     archivo = models.FileField(upload_to='evidencias/%Y/%m/')
@@ -673,6 +723,20 @@ class Evidencia(models.Model):
     fecha_carga = models.DateTimeField(auto_now_add=True)
     observacion = models.TextField(blank=True)
     hash_sha256 = models.CharField(max_length=64, blank=True, default='', editable=False)
+    estado_revision = models.CharField(max_length=25, choices=ESTADOS_REVISION, default='PENDIENTE')
+    observacion_revision = models.TextField(blank=True, default='')
+    revisado_por = models.ForeignKey(
+        Funcionario, on_delete=models.SET_NULL, null=True, blank=True, related_name='evidencias_revisadas'
+    )
+    fecha_revision = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def etapa_seguimiento_referencia(self):
+        if self.etapa == 'PROBLEMA':
+            return 'Etapa 2 · Problema (Antes)'
+        if self.etapa == 'TERMINADO':
+            return 'Etapa 4 · Terminada (Después)'
+        return 'Etapa 3 · Proceso / Respaldo'
 
     def save(self, *args, **kwargs):
         from .security_utils import calcular_sha256_archivo, sanitizar_nombre_archivo_uuid

@@ -56,6 +56,7 @@ urlpatterns = [
     path('actividades/<int:pk>/evidencia/', views.adjuntar_evidencia_view, name='adjuntar_evidencia'),
     path('verificacion/', views.bandeja_verificacion_view, name='bandeja_verificacion'),
     path('verificacion/<int:pk>/dictaminar/', views.dictaminar_actividad_view, name='dictaminar_actividad'),
+    path('verificacion/evidencia/<int:pk>/dictaminar/', views.dictaminar_evidencia_view, name='dictaminar_evidencia'),
 
     # Seguridad de Cuentas (Primer acceso y Flujo de 3 pasos de Recuperación)
     path('seguridad/activar-cuenta/', views.cambiar_clave_obligatorio_view, name='cambiar_clave_obligatorio'),

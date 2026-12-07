@@ -703,3 +703,38 @@
         padding: 0.3rem 0.48rem !important;
     }
 }
+
+/* Estilos compartidos para selector institucional de Dictamen (sin emojis) */
+.sgr-decision-btn {
+    border-color: #CBD5E1;
+    font-size: 0.8rem;
+}
+
+.sgr-decision-btn:hover,
+.sgr-decision-btn:focus {
+    border-color: var(--muni-crimson, #A51C30);
+    box-shadow: 0 0 0 0.15rem rgba(165, 28, 48, 0.14);
+}
+
+.sgr-decision-menu {
+    z-index: 1080;
+    border-radius: 10px;
+    border: 1px solid #E2E8F0;
+    padding: 0.3rem;
+}
+
+.sgr-decision-menu .dropdown-item {
+    border-radius: 7px;
+    font-weight: 500;
+}
+
+.sgr-decision-menu .dropdown-item:hover {
+    background-color: #FFF5F6;
+    color: var(--muni-granate, #6B0F1A);
+}
+
+@media (max-width: 767.98px) {
+    .sgr-ev-review-box {
+        padding: 0.55rem !important;
+    }
+}

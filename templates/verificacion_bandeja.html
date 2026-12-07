@@ -35,7 +35,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3 pb-3 border-bottom">
         <div>
             <h4 class="fw-bold mb-0" style="color: var(--muni-granate);"><i class="bi bi-patch-check-fill me-2"></i>Bandeja del Verificador</h4>
-            <small class="text-muted">Auditoría de evidencias (antes y después), cierre de etapa 5 y ponderación de metas</small>
+            <small class="text-muted">Revisión de evidencias por etapa sin cerrar la actividad, paso a Etapa 5 y dictamen final</small>
         </div>
 
         <form method="get" class="d-flex gap-2" data-tour="verif-filtros">
@@ -64,7 +64,7 @@
                     <th>Código / Fecha</th>
                     <th>Funcionario y Meta</th>
                     <th>Detalle de la Gestión</th>
-                    <th>Evidencias para Auditar</th>
+                    <th>Evidencias por Etapa</th>
                     <th>Estado / Etapa</th>
                     <th>Dictamen del Verificador</th>
                 </tr>
@@ -98,14 +98,26 @@
                             <small class="text-secondary">Solicitante: {{ act.solicitante_nombre }}</small>
                         {% endif %}
                     </td>
-                    <td>
+                    <td style="min-width: 270px;">
                         {% for ev in act.evidencias.all %}
-                            <div class="mb-2">
-                                <span class="badge {% if ev.etapa == 'TERMINADO' %}bg-success{% elif ev.etapa == 'PROBLEMA' %}bg-warning text-dark{% else %}bg-secondary{% endif %} mb-1" style="font-size: 0.68rem;">
-                                    {{ ev.get_etapa_display }}
-                                </span>
-                                <div class="d-flex flex-wrap gap-1">
-                                    <a href="{% url 'descargar_evidencia_segura' ev.id %}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2">
+                            <div class="sgr-ev-review-box p-2 mb-2 rounded border {% if ev.estado_revision == 'APROBADA' %}bg-success bg-opacity-10 border-success border-opacity-25{% elif ev.estado_revision == 'RECHAZADA' %}bg-danger bg-opacity-10 border-danger border-opacity-25{% elif ev.estado_revision == 'OBSERVADA' %}bg-warning bg-opacity-10 border-warning border-opacity-50{% else %}bg-light{% endif %}">
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-1 mb-1">
+                                    <span class="badge {% if ev.etapa == 'TERMINADO' %}bg-success{% elif ev.etapa == 'PROBLEMA' %}bg-warning text-dark{% else %}bg-secondary{% endif %}" style="font-size: 0.67rem;">
+                                        {{ ev.etapa_seguimiento_referencia }}
+                                    </span>
+                                    {% if ev.estado_revision == 'APROBADA' %}
+                                        <span class="badge bg-success" style="font-size: 0.67rem;"><i class="bi bi-check-circle-fill me-1"></i>Aprobada</span>
+                                    {% elif ev.estado_revision == 'OBSERVADA' %}
+                                        <span class="badge bg-warning text-dark" style="font-size: 0.67rem;"><i class="bi bi-exclamation-triangle-fill me-1"></i>Observada</span>
+                                    {% elif ev.estado_revision == 'RECHAZADA' %}
+                                        <span class="badge bg-danger" style="font-size: 0.67rem;"><i class="bi bi-x-circle-fill me-1"></i>Rechazada</span>
+                                    {% else %}
+                                        <span class="badge bg-dark" style="font-size: 0.67rem;"><i class="bi bi-hourglass-split me-1"></i>Pendiente</span>
+                                    {% endif %}
+                                </div>
+
+                                <div class="d-flex flex-wrap gap-1 mb-1">
+                                    <a href="{% url 'descargar_evidencia_segura' ev.id %}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size: 0.72rem;">
                                         <i class="bi bi-eye-fill me-1"></i>Ver {{ ev.codigo }}
                                     </a>
                                     <button type="button" class="btn btn-sm btn-outline-dark py-0 px-2" style="font-size: 0.72rem;" title="Verificar sello criptográfico SHA-256"
@@ -113,8 +125,42 @@
                                         <i class="bi bi-fingerprint me-1"></i>SHA-256
                                     </button>
                                 </div>
+
                                 {% if ev.observacion %}
-                                    <small class="d-block text-muted" style="font-size: 0.72rem;">{{ ev.observacion }}</small>
+                                    <small class="d-block text-muted" style="font-size: 0.71rem;">{{ ev.observacion }}</small>
+                                {% endif %}
+                                {% if ev.observacion_revision %}
+                                    <small class="d-block text-dark mt-1" style="font-size: 0.71rem;">
+                                        <strong>Obs. Revisión:</strong> {{ ev.observacion_revision }}
+                                    </small>
+                                {% endif %}
+
+                                {% if not act.esta_cerrada_o_finalizada %}
+                                    <form method="post" action="{% url 'dictaminar_evidencia' ev.id %}" class="mt-2 pt-1 border-top">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="filtro_estado" value="{{ estado_filtro }}">
+                                        <input type="hidden" name="filtro_funcionario" value="{{ funcionario_filtro }}">
+                                        <input type="text" name="observacion_revision" value="{{ ev.observacion_revision }}"
+                                               class="form-control form-control-sm mb-1" style="font-size: 0.72rem;"
+                                               placeholder="Observación de evidencia (obligatoria si observa/rechaza)...">
+                                        <div class="d-flex gap-1">
+                                            <button type="submit" name="accion_evidencia" value="APROBADA"
+                                                    class="btn btn-sm btn-outline-success py-0 px-2 flex-fill fw-semibold" style="font-size: 0.7rem;"
+                                                    title="Aprobar esta evidencia sin cerrar la actividad">
+                                                <i class="bi bi-check-circle-fill me-1"></i>Aprobar
+                                            </button>
+                                            <button type="submit" name="accion_evidencia" value="OBSERVADA"
+                                                    class="btn btn-sm btn-outline-warning text-dark py-0 px-2 flex-fill fw-semibold" style="font-size: 0.7rem;"
+                                                    title="Solicitar antecedentes sobre esta evidencia">
+                                                <i class="bi bi-exclamation-triangle-fill me-1"></i>Observar
+                                            </button>
+                                            <button type="submit" name="accion_evidencia" value="RECHAZADA"
+                                                    class="btn btn-sm btn-outline-danger py-0 px-2 flex-fill fw-semibold" style="font-size: 0.7rem;"
+                                                    title="Rechazar esta evidencia">
+                                                <i class="bi bi-x-circle-fill me-1"></i>Rechazar
+                                            </button>
+                                        </div>
+                                    </form>
                                 {% endif %}
                             </div>
                         {% empty %}
@@ -139,6 +185,20 @@
                             <span class="badge bg-dark">{{ act.get_estado_verificacion_display }}</span>
                         {% endif %}
 
+                        {% if act.dias_plazo_info %}
+                            <div class="mt-1">
+                                {% if act.dias_plazo_info.estado == 'VENCIDA' %}
+                                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">
+                                        <i class="bi bi-exclamation-octagon-fill me-1"></i>{{ act.dias_plazo_info.texto }}
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">
+                                        <i class="bi bi-clock-fill me-1"></i>{{ act.dias_plazo_info.texto }}
+                                    </span>
+                                {% endif %}
+                            </div>
+                        {% endif %}
+
                         {% if act.estado_tubo == 'CERRADO' %}
                             <div class="mt-1">
                                 <span class="badge bg-secondary">
@@ -153,10 +213,10 @@
                             <small class="d-block text-muted mt-1">Por: {{ act.verificado_por.nombre_completo }}</small>
                         {% endif %}
                     </td>
-                    <td style="min-width: 280px;">
-                        {% if act.estado_verificacion == 'APROBADA_PONDERA' and act.estado_tubo == 'CERRADO' %}
-                            <div class="p-2 rounded bg-success bg-opacity-10 border border-success border-opacity-25 text-success small">
-                                <div class="fw-bold"><i class="bi bi-lock-fill me-1"></i>Validada, Ponderada y Cerrada</div>
+                    <td style="min-width: 285px;">
+                        {% if act.esta_cerrada_o_finalizada %}
+                            <div class="p-2 rounded {% if act.estado_verificacion == 'APROBADA_PONDERA' %}bg-success bg-opacity-10 border border-success border-opacity-25 text-success{% elif act.estado_verificacion == 'APROBADA_NO_PONDERA' %}bg-info bg-opacity-10 border border-info border-opacity-25 text-dark{% else %}bg-secondary bg-opacity-10 border text-secondary{% endif %} small">
+                                <div class="fw-bold"><i class="bi bi-lock-fill me-1"></i>{{ act.get_estado_verificacion_display }} · Cerrada</div>
                                 {% if act.fecha_cierre %}
                                     <div class="text-muted">Fecha de cierre: {{ act.fecha_cierre|date:"d/m/Y" }}</div>
                                 {% endif %}
@@ -164,21 +224,89 @@
                                     <div class="text-dark mt-1"><strong>Obs:</strong> {{ act.observacion_verificador }}</div>
                                 {% endif %}
                             </div>
-                        {% else %}
+                        {% elif act.puede_dictaminar_final %}
+                            {% if act.esta_vencida and act.etapa_seguimiento < 5 %}
+                                <div class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 mb-1 d-inline-flex align-items-center">
+                                    <i class="bi bi-exclamation-octagon-fill me-1"></i>Actividad vencida · Habilitada para dictamen
+                                </div>
+                            {% elif act.etapa_seguimiento == 5 %}
+                                <div class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 mb-1 d-inline-flex align-items-center">
+                                    <i class="bi bi-patch-check-fill me-1"></i>Etapa 5 pendiente · Cierre final habilitado
+                                </div>
+                            {% endif %}
+
                             <form method="post" action="{% url 'dictaminar_actividad' act.id %}" class="d-flex flex-column gap-1">
                                 {% csrf_token %}
-                                <select name="decision" class="form-select form-select-sm fw-semibold">
-                                    <option value="APROBADA_PONDERA" {% if act.estado_verificacion == 'APROBADA_PONDERA' %}selected{% endif %}>✅ Aprobar, Pondera y Cerrar Etapa 5</option>
-                                    <option value="APROBADA_NO_PONDERA" {% if act.estado_verificacion == 'APROBADA_NO_PONDERA' %}selected{% endif %}>☑️ Aprobar y No Pondera</option>
-                                    <option value="SOLICITUD_ANTECEDENTES" {% if act.estado_verificacion == 'SOLICITUD_ANTECEDENTES' %}selected{% endif %}>⚠️ Solicitar Antecedentes</option>
-                                    <option value="RECHAZADA" {% if act.estado_verificacion == 'RECHAZADA' %}selected{% endif %}>❌ Rechazar Actividad</option>
-                                    <option value="ANULADA" {% if act.estado_verificacion == 'ANULADA' %}selected{% endif %}>🚫 Anular Registro</option>
-                                </select>
+                                <input type="hidden" name="filtro_estado" value="{{ estado_filtro }}">
+                                <input type="hidden" name="filtro_funcionario" value="{{ funcionario_filtro }}">
+
+                                <div class="dropdown sgr-decision-dropdown">
+                                    <input type="hidden" name="decision" value="{% if act.estado_verificacion != 'PENDIENTE' %}{{ act.estado_verificacion }}{% else %}APROBADA_PONDERA{% endif %}">
+                                    <button class="btn btn-sm btn-outline-secondary bg-white text-dark w-100 d-flex justify-content-between align-items-center fw-semibold sgr-decision-btn"
+                                            type="button" aria-expanded="false">
+                                        <span class="sgr-decision-label d-inline-flex align-items-center gap-2 text-truncate">
+                                            {% if act.estado_verificacion == 'APROBADA_NO_PONDERA' %}
+                                                <i class="bi bi-check2-square text-primary"></i> Aprobar y No Pondera
+                                            {% elif act.estado_verificacion == 'SOLICITUD_ANTECEDENTES' %}
+                                                <i class="bi bi-exclamation-triangle-fill text-warning"></i> Solicitar Antecedentes
+                                            {% elif act.estado_verificacion == 'RECHAZADA' %}
+                                                <i class="bi bi-x-circle-fill text-danger"></i> Rechazar Actividad
+                                            {% elif act.estado_verificacion == 'ANULADA' %}
+                                                <i class="bi bi-slash-circle-fill text-secondary"></i> Anular Registro
+                                            {% else %}
+                                                <i class="bi bi-patch-check-fill text-success"></i> Aprobar, Pondera y Cerrar Etapa 5
+                                            {% endif %}
+                                        </span>
+                                        <i class="bi bi-chevron-down small ms-1 flex-shrink-0"></i>
+                                    </button>
+                                    <ul class="dropdown-menu shadow-sm sgr-decision-menu" style="font-size: 0.82rem; min-width: 270px;">
+                                        <li>
+                                            <button type="button" class="dropdown-item d-flex align-items-center gap-2 py-1 sgr-decision-opt" data-value="APROBADA_PONDERA">
+                                                <i class="bi bi-patch-check-fill text-success"></i>
+                                                <span>Aprobar, Pondera y Cerrar Etapa 5</span>
+                                            </button>
+                                        </li>
+                                        <li>
+                                            <button type="button" class="dropdown-item d-flex align-items-center gap-2 py-1 sgr-decision-opt" data-value="APROBADA_NO_PONDERA">
+                                                <i class="bi bi-check2-square text-primary"></i>
+                                                <span>Aprobar y No Pondera</span>
+                                            </button>
+                                        </li>
+                                        <li>
+                                            <button type="button" class="dropdown-item d-flex align-items-center gap-2 py-1 sgr-decision-opt" data-value="SOLICITUD_ANTECEDENTES">
+                                                <i class="bi bi-exclamation-triangle-fill text-warning"></i>
+                                                <span>Solicitar Antecedentes</span>
+                                            </button>
+                                        </li>
+                                        <li>
+                                            <button type="button" class="dropdown-item d-flex align-items-center gap-2 py-1 sgr-decision-opt" data-value="RECHAZADA">
+                                                <i class="bi bi-x-circle-fill text-danger"></i>
+                                                <span>Rechazar Actividad</span>
+                                            </button>
+                                        </li>
+                                        <li>
+                                            <button type="button" class="dropdown-item d-flex align-items-center gap-2 py-1 sgr-decision-opt" data-value="ANULADA">
+                                                <i class="bi bi-slash-circle-fill text-secondary"></i>
+                                                <span>Anular Registro</span>
+                                            </button>
+                                        </li>
+                                    </ul>
+                                </div>
+
                                 <div class="d-flex gap-1">
                                     <input type="text" name="observacion_verificador" value="{{ act.observacion_verificador }}" class="form-control form-control-sm" placeholder="Observación o motivo...">
                                     <button type="submit" class="btn btn-sm text-white fw-bold px-3" style="background: var(--muni-crimson);">Dictaminar</button>
                                 </div>
                             </form>
+                        {% else %}
+                            <div class="p-2 rounded bg-light border text-muted small">
+                                <div class="fw-semibold text-dark mb-1">
+                                    <i class="bi bi-hourglass-split me-1" style="color: var(--muni-granate);"></i>En Etapa {{ act.etapa_seguimiento }}/5 (En Proceso)
+                                </div>
+                                <div style="font-size: 0.74rem; line-height: 1.4;">
+                                    Apruebe primero la evidencia de <strong>Etapa 4</strong> para pasar a Etapa 5 y habilitar el dictamen final (o cuando la actividad esté vencida).
+                                </div>
+                            </div>
                         {% endif %}
                     </td>
                 </tr>
@@ -189,4 +317,35 @@
         </table>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.sgr-decision-dropdown').forEach(function(wrapper) {
+        const btn = wrapper.querySelector('.sgr-decision-btn');
+        const hiddenInput = wrapper.querySelector('input[name="decision"]');
+        const labelSpan = wrapper.querySelector('.sgr-decision-label');
+        if (!btn) return;
+
+        // strategy: 'fixed' evita que .table-responsive recorte el menú desplegable
+        const dd = new bootstrap.Dropdown(btn, {
+            popperConfig: { strategy: 'fixed' }
+        });
+
+        btn.addEventListener('click', function(ev) {
+            ev.preventDefault();
+            dd.toggle();
+        });
+
+        wrapper.querySelectorAll('.sgr-decision-opt').forEach(function(opt) {
+            opt.addEventListener('click', function() {
+                hiddenInput.value = this.getAttribute('data-value');
+                labelSpan.innerHTML = this.innerHTML;
+                dd.hide();
+            });
+        });
+    });
+});
+</script>
 {% endblock %}
