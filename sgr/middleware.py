@@ -23,6 +23,7 @@ class PrimerAccesoMiddleware:
                     reverse('logout'),
                     reverse('cambiar_clave_obligatorio'),
                     reverse('politica_privacidad'),
+                    reverse('terminos_condiciones'),
                 }
                 path = request.path
                 permitido_super = (
@@ -40,15 +41,27 @@ class PrimerAccesoMiddleware:
                     return redirect('admin_sgr_home')
                 return self.get_response(request)
 
-            # 2. Control de primer acceso obligatorio para funcionarios municipales
+            # 2. Control de primer acceso obligatorio para funcionarios municipales:
+            #    Paso 1: Aceptación obligatoria de Términos y Condiciones (si aún no los acepta)
+            #    Paso 2: Creación obligatoria de contraseña personal definitiva
             func = getattr(request.user, 'funcionario', None)
-            if func and func.debe_cambiar_clave:
-                rutas_permitidas = [
-                    reverse('cambiar_clave_obligatorio'),
-                    reverse('logout'),
+            if func and not func.acepto_confidencialidad:
+                rutas_permitidas_terminos = [
+                    reverse('aceptar_terminos_obligatorio'),
+                    reverse('terminos_condiciones'),
                     reverse('politica_privacidad'),
+                    reverse('logout'),
                 ]
-                if request.path not in rutas_permitidas and not request.path.startswith('/static/'):
+                if request.path not in rutas_permitidas_terminos and not request.path.startswith('/static/'):
+                    return redirect('aceptar_terminos_obligatorio')
+            elif func and func.debe_cambiar_clave:
+                rutas_permitidas_clave = [
+                    reverse('cambiar_clave_obligatorio'),
+                    reverse('terminos_condiciones'),
+                    reverse('politica_privacidad'),
+                    reverse('logout'),
+                ]
+                if request.path not in rutas_permitidas_clave and not request.path.startswith('/static/'):
                     return redirect('cambiar_clave_obligatorio')
 
         return self.get_response(request)

@@ -33,6 +33,8 @@ from .security_utils import (
     validar_archivo_seguro,
     verificar_integridad_campo_archivo,
     sanear_fila_csv,
+    capturar_estado_objeto,
+    generar_resumen_cambios,
     EXTENSIONES_EVIDENCIA,
 )
 from .models import (
@@ -252,6 +254,9 @@ def login_institucional(request):
             _completar_login_sesion(request, user, func)
             if user.is_superuser:
                 return redirect('admin_sgr_home')
+            if func and not func.acepto_confidencialidad:
+                messages.info(request, "Antes de continuar, debe leer y aceptar los Términos y Condiciones de Uso y Confidencialidad del SGR.")
+                return redirect('aceptar_terminos_obligatorio')
             if func and func.debe_cambiar_clave:
                 messages.warning(request, "Por seguridad institucional, debe definir su contraseña personal definitiva antes de continuar.")
                 return redirect('cambiar_clave_obligatorio')
@@ -351,6 +356,9 @@ def verificar_mfa_view(request):
             _completar_login_sesion(request, user, func, detalle_extra='Ingreso exitoso con Doble Factor (MFA)')
             if user.is_superuser:
                 return redirect('admin_sgr_home')
+            if not func.acepto_confidencialidad:
+                messages.info(request, "Antes de continuar, debe leer y aceptar los Términos y Condiciones de Uso y Confidencialidad del SGR.")
+                return redirect('aceptar_terminos_obligatorio')
             if func.debe_cambiar_clave:
                 messages.warning(request, "Por seguridad institucional, debe definir su contraseña personal definitiva.")
                 return redirect('cambiar_clave_obligatorio')
@@ -1054,43 +1062,23 @@ def funcionario_editar_view(request, pk):
     func_obj = get_object_or_404(Funcionario.objects.select_related('user'), pk=pk)
     func_autor = getattr(request.user, 'funcionario', None)
 
-    if func_obj.user.is_superuser and not request.user.is_superuser:
-        messages.error(request, "Solo el desarrollador puede modificar la cuenta de superusuario.")
+    # Regla de seguridad estricta: los datos de funcionarios solo pueden ser editados por el Superusuario técnico
+    if not request.user.is_superuser:
+        registrar_evento_auditoria(
+            request,
+            modulo='Seguridad / Usuarios',
+            accion='Acceso Denegado (Solo Superusuario)',
+            detalle=f"Intento bloqueado de editar al funcionario {func_obj.nombre_completo} ({func_obj.rut}) desde cuenta no-Superusuario.",
+            usuario=func_autor,
+            nivel='ALERTA',
+        )
+        messages.error(
+            request,
+            "Por seguridad institucional, los datos de funcionarios no pueden ser modificados desde el módulo operativo; solo el Superusuario puede editarlos."
+        )
         return redirect('funcionarios_list')
 
-    if request.method == 'POST':
-        form = FuncionarioUpdateForm(request.POST, instance=func_obj)
-        if form.is_valid():
-            funcionario = form.save()
-            roles_seleccionados = form.cleaned_data['roles']
-            funcionario.roles.set(roles_seleccionados)
-
-            # Sincronizar datos del User sin otorgar is_staff a empleados
-            user = funcionario.user
-            user.first_name = funcionario.nombres
-            user.last_name = funcionario.apellidos
-            user.email = funcionario.correo
-            user.is_active = (funcionario.estado != 'INACTIVO')
-            if not user.is_superuser:
-                user.is_staff = False
-            user.save()
-
-            BitacoraAuditoria.objects.create(
-                usuario=func_autor,
-                modulo='Seguridad / Usuarios',
-                accion='Edición de Funcionario',
-                detalle=f"Se actualizaron datos/roles de {funcionario.nombre_completo} ({funcionario.rut}). Estado: {funcionario.get_estado_display()}."
-            )
-            messages.success(request, f"Funcionario {funcionario.nombre_completo} actualizado correctamente.")
-            return redirect('funcionarios_list')
-    else:
-        form = FuncionarioUpdateForm(instance=func_obj)
-
-    return render(request, 'crud/form_base.html', {
-        'form': form,
-        'titulo': f"Editar Funcionario · {func_obj.nombre_completo}",
-        'url_cancelar': 'funcionarios_list',
-    })
+    return redirect('admin_sgr_editar', slug='funcionarios', pk=pk)
 
 
 # ==============================================================================
@@ -1112,11 +1100,13 @@ def asignacion_metas_view(request):
         form.fields['funcionario'].queryset = funcionarios_scope
         if form.is_valid():
             asig = form.save()
-            BitacoraAuditoria.objects.create(
-                usuario=func_actual,
+            registrar_evento_auditoria(
+                request,
                 modulo='Metas e Indicadores',
                 accion='Asignación de Meta',
-                detalle=f"Meta {asig.meta.codigo} asignada a {asig.funcionario.nombre_completo} (Obj: {asig.cantidad_objetivo}, Pond: {asig.ponderacion}%)."
+                detalle=f"Meta {asig.meta.codigo} ({asig.meta.nombre}) asignada a {asig.funcionario.nombre_completo} en {asig.trimestre.nombre} (Obj: {asig.cantidad_objetivo}, Pond: {asig.ponderacion}%).",
+                usuario=func_actual,
+                nivel='INFO',
             )
             messages.success(
                 request,
@@ -1170,12 +1160,17 @@ def asignacion_meta_editar_view(request, pk):
         form = AsignacionMetaForm(request.POST, instance=asig)
         form.fields['funcionario'].queryset = funcionarios_scope
         if form.is_valid():
+            campos_meta = list(form.fields.keys())
+            snap_antes = capturar_estado_objeto(asig, campos=campos_meta)
             asig_editada = form.save()
-            BitacoraAuditoria.objects.create(
-                usuario=func_actual,
+            resumen_diff = generar_resumen_cambios(snap_antes, asig_editada, campos=campos_meta)
+            registrar_evento_auditoria(
+                request,
                 modulo='Metas e Indicadores',
                 accion='Edición de Meta Asignada',
-                detalle=f"Meta {asig_editada.meta.codigo} de {asig_editada.funcionario.nombre_completo} actualizada (Obj: {asig_editada.cantidad_objetivo}, Pond: {asig_editada.ponderacion}%, Activa: {asig_editada.activa})."
+                detalle=f"Meta {asig_editada.meta.codigo} de {asig_editada.funcionario.nombre_completo} modificada. {resumen_diff}",
+                usuario=func_actual,
+                nivel='INFO',
             )
             messages.success(request, f"Meta {asig_editada.meta.codigo} actualizada correctamente.")
             return redirect('asignacion_metas')
@@ -1208,11 +1203,13 @@ def asignacion_meta_toggle_view(request, pk):
             asig.full_clean()
             asig.save()
             estado_txt = "activada" if asig.activa else "desactivada"
-            BitacoraAuditoria.objects.create(
-                usuario=func_actual,
+            registrar_evento_auditoria(
+                request,
                 modulo='Metas e Indicadores',
                 accion=f"Meta {estado_txt.capitalize()}",
-                detalle=f"Meta {asig.meta.codigo} de {asig.funcionario.nombre_completo} fue {estado_txt}."
+                detalle=f"Meta {asig.meta.codigo} de {asig.funcionario.nombre_completo} fue {estado_txt} (activa: '{'No' if asig.activa else 'Sí'}' → '{'Sí' if asig.activa else 'No'}').",
+                usuario=func_actual,
+                nivel='INFO',
             )
             messages.success(request, f"Meta {asig.meta.codigo} de {asig.funcionario.nombre_completo} {estado_txt} correctamente.")
         except ValidationError as e:
@@ -1483,11 +1480,13 @@ def seguimiento_avanzar_view(request, pk):
             act.etapa_seguimiento = max(act.etapa_seguimiento, 2)
             act.save()
 
-            BitacoraAuditoria.objects.create(
-                usuario=func_actual,
+            registrar_evento_auditoria(
+                request,
                 modulo='Seguimiento',
                 accion='Etapa 2 · Evidencia Problema',
-                detalle=f"Solicitud {act.codigo}: verificada en terreno el {fecha_etapa.strftime('%d/%m/%Y')}. {act.obs_etapa_2}"
+                detalle=f"Solicitud {act.codigo}: verificada en terreno el {fecha_etapa.strftime('%d/%m/%Y')}. {act.obs_etapa_2}",
+                usuario=func_actual,
+                nivel='INFO',
             )
             messages.success(request, f"Etapa 2 (Evidencia del Problema) registrada para {act.codigo}.")
 
@@ -1519,11 +1518,13 @@ def seguimiento_avanzar_view(request, pk):
                     motivo_observacion=f"Seguimiento Etapa 3 · Derivado a {entidad}. {observacion}".strip()
                 )
 
-            BitacoraAuditoria.objects.create(
-                usuario=func_actual,
+            registrar_evento_auditoria(
+                request,
                 modulo='Seguimiento',
                 accion='Etapa 3 · Proceso / Derivación',
-                detalle=f"Solicitud {act.codigo} asignada a {entidad} el {fecha_etapa.strftime('%d/%m/%Y')}."
+                detalle=f"Solicitud {act.codigo} asignada a {entidad} el {fecha_etapa.strftime('%d/%m/%Y')}.",
+                usuario=func_actual,
+                nivel='INFO',
             )
             messages.success(request, f"Etapa 3 (Proceso) registrada: asignada a {entidad}.")
 
@@ -1562,11 +1563,13 @@ def seguimiento_avanzar_view(request, pk):
                     motivo_observacion=f"Seguimiento Etapa 4 · Evidencia de término cargada. {observacion}".strip()
                 )
 
-            BitacoraAuditoria.objects.create(
-                usuario=func_actual,
+            registrar_evento_auditoria(
+                request,
                 modulo='Seguimiento',
                 accion='Etapa 4 · Evidencia Terminada',
-                detalle=f"Solicitud {act.codigo}: evidencia terminada registrada el {fecha_etapa.strftime('%d/%m/%Y')}. Lista para cierre."
+                detalle=f"Solicitud {act.codigo}: evidencia terminada registrada el {fecha_etapa.strftime('%d/%m/%Y')}. Lista para cierre.",
+                usuario=func_actual,
+                nivel='INFO',
             )
             messages.success(request, f"Etapa 4 (Evidencia Terminada) registrada. La solicitud {act.codigo} quedó lista para cierre y validación final.")
 
@@ -1609,11 +1612,13 @@ def seguimiento_avanzar_view(request, pk):
                 motivo_observacion=f"Cierre definitivo Etapa 5 ({act.get_estado_verificacion_display()}). {act.obs_etapa_5}"
             )
 
-        BitacoraAuditoria.objects.create(
-            usuario=func_actual,
+        registrar_evento_auditoria(
+            request,
             modulo='Seguimiento',
             accion='Etapa 5 · Cierre y Salida',
-            detalle=f"Solicitud {act.codigo} finalizada ({act.get_estado_verificacion_display()}) el {fecha_etapa.strftime('%d/%m/%Y')}."
+            detalle=f"Solicitud {act.codigo} finalizada ({act.get_estado_verificacion_display()}) el {fecha_etapa.strftime('%d/%m/%Y')}.",
+            usuario=func_actual,
+            nivel='INFO',
         )
         messages.success(
             request,
@@ -1837,7 +1842,13 @@ def cambiar_estado_compromiso(request, pk):
         if resp_ant != comp.responsable_tubo:
             registrar_evento_auditoria(
                 request, 'Tubo de Compromisos', 'Reasignación de Responsable',
-                f"Compromiso {comp.codigo} reasignado de {resp_ant.nombre_completo} a {comp.responsable_tubo.nombre_completo}. Motivo: {observacion}",
+                f"Compromiso {comp.codigo} reasignado de {resp_ant.nombre_completo} a {comp.responsable_tubo.nombre_completo} (Estado: '{estado_ant}' → '{nuevo_estado}'). Motivo: {observacion}",
+                usuario=func_actual, nivel='INFO'
+            )
+        else:
+            registrar_evento_auditoria(
+                request, 'Tubo de Compromisos', 'Actualización de Compromiso',
+                f"Compromiso {comp.codigo} actualizado (estado: '{estado_ant}' → '{nuevo_estado}'). Avance/Motivo: {observacion}",
                 usuario=func_actual, nivel='INFO'
             )
 
@@ -1865,13 +1876,14 @@ def tubo_cartas_view(request):
         form = _acotar_form_carta(TuboCartaForm(request.POST, request.FILES))
         if form.is_valid():
             carta = form.save()
-            if func_actual:
-                BitacoraAuditoria.objects.create(
-                    usuario=func_actual,
-                    modulo='Tubo de Cartas',
-                    accion='Registro de Carta',
-                    detalle=f"Carta {carta.codigo} (N° {carta.numero_carta}, formato {carta.get_tipo_documento_display()}) registrada."
-                )
+            registrar_evento_auditoria(
+                request,
+                modulo='Tubo de Cartas',
+                accion='Registro de Carta',
+                detalle=f"Carta {carta.codigo} (N° {carta.numero_carta}, formato {carta.get_tipo_documento_display()}, remitente: {carta.remitente}) registrada.",
+                usuario=func_actual,
+                nivel='INFO',
+            )
             messages.success(request, f"Carta {carta.codigo} (N° {carta.numero_carta}) registrada exitosamente.")
             return redirect('tubo_cartas')
         else:
@@ -1939,6 +1951,14 @@ def cambiar_estado_carta(request, pk):
             autor=func_actual,
             motivo_observacion=pronunciamiento or f"Transición a estado {nuevo_estado}"
         )
+        registrar_evento_auditoria(
+            request,
+            modulo='Tubo de Cartas',
+            accion='Actualización de Carta',
+            detalle=f"Carta {carta.codigo} (N° {carta.numero_carta}) actualizada: estado '{estado_ant}' → '{nuevo_estado}'. Pronunciamiento: {pronunciamiento or 'Sin pronunciamiento'}",
+            usuario=func_actual,
+            nivel='INFO',
+        )
         messages.success(request, f"Carta {carta.codigo} actualizada al estado '{carta.get_estado_display()}'.")
     return redirect('tubo_cartas')
 
@@ -2000,6 +2020,24 @@ class VecinoUpdateView(RolesRequeridosMixin, SuccessMessageMixin, UpdateView):
     success_url = reverse_lazy('vecinos_list')
     success_message = "Vecino actualizado exitosamente."
     extra_context = {'titulo': 'Editar Vecino', 'url_cancelar': 'vecinos_list'}
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+        if not request.user.is_superuser:
+            registrar_evento_auditoria(
+                request,
+                modulo='Seguridad / Vecinos',
+                accion='Acceso Denegado (Solo Superusuario)',
+                detalle=f"Intento bloqueado de editar al vecino #{kwargs.get('pk')} desde cuenta no-Superusuario.",
+                nivel='ALERTA',
+            )
+            messages.error(
+                request,
+                "Por seguridad institucional, los datos de vecinos no pueden ser editados desde el módulo operativo; solo el Superusuario puede modificarlos."
+            )
+            return redirect('vecinos_list')
+        return redirect('admin_sgr_editar', slug='vecinos', pk=kwargs.get('pk'))
 
 
 class JuntaListView(RolesRequeridosMixin, ListView):
@@ -2084,6 +2122,24 @@ class JuntaUpdateView(RolesRequeridosMixin, SuccessMessageMixin, UpdateView):
     success_message = "Junta de Vecinos actualizada exitosamente."
     extra_context = {'titulo': 'Editar Junta de Vecinos', 'url_cancelar': 'juntas_list'}
 
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+        if not request.user.is_superuser:
+            registrar_evento_auditoria(
+                request,
+                modulo='Seguridad / Juntas de Vecinos',
+                accion='Acceso Denegado (Solo Superusuario)',
+                detalle=f"Intento bloqueado de editar la Junta de Vecinos #{kwargs.get('pk')} desde cuenta no-Superusuario.",
+                nivel='ALERTA',
+            )
+            messages.error(
+                request,
+                "Por seguridad institucional, los datos de Juntas de Vecinos no pueden ser editados desde el módulo operativo; solo el Superusuario puede modificarlos."
+            )
+            return redirect('juntas_list')
+        return redirect('admin_sgr_editar', slug='juntas-vecinos', pk=kwargs.get('pk'))
+
 
 class HitoListView(RolesRequeridosMixin, ListView):
     roles_permitidos = ['ADMIN', 'DELEGADO', 'FUNCIONARIO']
@@ -2116,6 +2172,17 @@ class HitoCreateView(RolesRequeridosMixin, SuccessMessageMixin, CreateView):
             ).order_by('nombres')
         return form
 
+    def form_valid(self, form):
+        resp = super().form_valid(form)
+        registrar_evento_auditoria(
+            self.request,
+            modulo='Hitos Programados',
+            accion='Programación de Hito',
+            detalle=f"Se programó el hito {self.object.codigo} - {self.object.nombre} ({self.object.territorio.nombre}, {self.object.fecha_inicio.strftime('%d/%m/%Y')} al {self.object.fecha_termino.strftime('%d/%m/%Y')}).",
+            nivel='INFO',
+        )
+        return resp
+
 
 class HitoUpdateView(RolesRequeridosMixin, SuccessMessageMixin, UpdateView):
     roles_permitidos = ['ADMIN']
@@ -2125,6 +2192,20 @@ class HitoUpdateView(RolesRequeridosMixin, SuccessMessageMixin, UpdateView):
     success_url = reverse_lazy('hitos_list')
     success_message = "Hito actualizado exitosamente."
     extra_context = {'titulo': 'Editar Hito', 'url_cancelar': 'hitos_list'}
+
+    def form_valid(self, form):
+        campos_hito = list(form.fields.keys())
+        snap_antes = capturar_estado_objeto(self.get_object(), campos=campos_hito)
+        resp = super().form_valid(form)
+        resumen_diff = generar_resumen_cambios(snap_antes, self.object, campos=campos_hito)
+        registrar_evento_auditoria(
+            self.request,
+            modulo='Hitos Programados',
+            accion='Edición de Hito',
+            detalle=f"Se modificó el hito {self.object.codigo} - {self.object.nombre}. {resumen_diff}",
+            nivel='INFO',
+        )
+        return resp
 
 
 class FuncionarioCreateView(RolesRequeridosMixin, SuccessMessageMixin, CreateView):
@@ -2189,11 +2270,13 @@ class FuncionarioCreateView(RolesRequeridosMixin, SuccessMessageMixin, CreateVie
             messages.warning(self.request, f"Funcionario creado. Credencial temporal para {user.username}: {clave_temporal}")
 
         func_autor = getattr(self.request.user, 'funcionario', None)
-        BitacoraAuditoria.objects.create(
-            usuario=func_autor,
+        registrar_evento_auditoria(
+            self.request,
             modulo='Seguridad / Usuarios',
             accion='Creación de Funcionario',
-            detalle=f"Se registró al funcionario {funcionario.nombre_completo} ({funcionario.rut}) en estado PENDIENTE."
+            detalle=f"Se registró al funcionario {funcionario.nombre_completo} ({funcionario.rut}, usuario: @{user.username}) en estado PENDIENTE (requiere aceptación de Términos y cambio de clave).",
+            usuario=func_autor,
+            nivel='INFO',
         )
 
         return super().form_valid(form)
@@ -2374,12 +2457,17 @@ def actividad_editar_view(request, pk):
             )
 
         if form.is_valid():
+            campos_act = list(form.fields.keys())
+            snap_antes = capturar_estado_objeto(act, campos=campos_act)
             act_editada = form.save()
-            BitacoraAuditoria.objects.create(
-                usuario=func_actual,
+            resumen_diff = generar_resumen_cambios(snap_antes, act_editada, campos=campos_act)
+            registrar_evento_auditoria(
+                request,
                 modulo='Actividades',
                 accion='Edición de Actividad',
-                detalle=f"Se editó la actividad {act_editada.codigo} ({act_editada.tipo_actividad})."
+                detalle=f"Se editó la actividad {act_editada.codigo} ({act_editada.tipo_actividad}). {resumen_diff}",
+                usuario=func_actual,
+                nivel='INFO',
             )
             messages.success(request, f"Actividad {act_editada.codigo} actualizada correctamente.")
             return redirect('actividades_list')
@@ -2456,11 +2544,13 @@ def vecino_registro_rapido_view(request):
     )
 
     func_actual = getattr(request.user, 'funcionario', None)
-    BitacoraAuditoria.objects.create(
-        usuario=func_actual,
+    registrar_evento_auditoria(
+        request,
         modulo='Vecinos',
         accion='Registro Rápido de Vecino',
-        detalle=f"Se registró al vecino {vecino.nombre_completo} (RUT: {vecino.rut}, Dir: {vecino.direccion}) desde el formulario de actividades."
+        detalle=f"Se registró al vecino {vecino.nombre_completo} (RUT: {vecino.rut}, Dir: {vecino.direccion}) desde el formulario de actividades.",
+        usuario=func_actual,
+        nivel='INFO',
     )
 
     return JsonResponse({
@@ -2756,14 +2846,16 @@ def dictaminar_evidencia_view(request, pk):
                 act.save(update_fields=['observacion_verificador'])
             msg_extra = f" Evidencia {ev.codigo} rechazada; el funcionario deberá adjuntar un respaldo corregido."
 
-        BitacoraAuditoria.objects.create(
-            usuario=func_verificador,
+        registrar_evento_auditoria(
+            request,
             modulo='Verificación',
             accion=f"Revisión Evidencia ({ev.get_estado_revision_display()})",
             detalle=(
                 f"Evidencia {ev.codigo} ({ev.get_etapa_display()}) de {act.codigo} marcada como "
                 f"'{ev.get_estado_revision_display()}'.{msg_extra} Obs: {observacion_rev or 'Sin observaciones'}"
             ),
+            usuario=func_verificador,
+            nivel='INFO',
         )
         messages.success(
             request,
@@ -2836,11 +2928,13 @@ def dictaminar_actividad_view(request, pk):
                 motivo_observacion=f"Cierre definitivo al dictaminar ({act.get_estado_verificacion_display()}). {observacion}".strip()
             )
 
-        BitacoraAuditoria.objects.create(
-            usuario=func_verificador,
+        registrar_evento_auditoria(
+            request,
             modulo='Verificación',
             accion=f"Dictamen: {act.get_estado_verificacion_display()}",
-            detalle=f"Actividad {act.codigo} pasó de '{estado_anterior}' a '{act.get_estado_verificacion_display()}'.{cierre_msg} Obs: {observacion or 'Sin observaciones'}"
+            detalle=f"Actividad {act.codigo} pasó de '{estado_anterior}' a '{act.get_estado_verificacion_display()}'.{cierre_msg} Obs: {observacion or 'Sin observaciones'}",
+            usuario=func_verificador,
+            nivel='INFO',
         )
         messages.success(
             request,
@@ -2853,8 +2947,67 @@ def dictaminar_actividad_view(request, pk):
 # SEGURIDAD: ACTIVACIÓN EN PRIMER LOGIN Y RECUPERACIÓN DE CONTRASEÑA
 # ==============================================================================
 @login_required(login_url='login')
+def aceptar_terminos_obligatorio_view(request):
+    """
+    Paso obligatorio de primer acceso entre el login y la definición de contraseña:
+    exige lectura y aceptación expresa de los Términos y Condiciones de Uso,
+    Confidencialidad y Responsabilidades Legales del SGR.
+    """
+    if request.user.is_superuser:
+        return redirect('admin_sgr_home')
+
+    func = getattr(request.user, 'funcionario', None)
+    if not func or func.acepto_confidencialidad:
+        if func and func.debe_cambiar_clave:
+            return redirect('cambiar_clave_obligatorio')
+        return redirect('dashboard_inicio')
+
+    if request.method == 'POST':
+        acepto = request.POST.get('acepto_terminos', '').strip()
+        if acepto != 'SI':
+            messages.error(
+                request,
+                "Para continuar y activar su cuenta institucional debe marcar obligatoriamente la casilla de aceptación de los Términos y Condiciones."
+            )
+        else:
+            ahora = timezone.now()
+            func.acepto_confidencialidad = True
+            func.fecha_confidencialidad = ahora
+            func.save(update_fields=['acepto_confidencialidad', 'fecha_confidencialidad'])
+
+            registrar_evento_auditoria(
+                request,
+                modulo='Seguridad / Legal',
+                accion='Aceptación de Términos y Privacidad',
+                detalle=(
+                    f"El funcionario {func.nombre_completo} (RUT: {func.rut}, usuario: @{request.user.username}) "
+                    f"aceptó expresamente los Términos y Condiciones de Uso y la Política de Privacidad y Confidencialidad del SGR "
+                    f"el {timezone.localtime(ahora).strftime('%d/%m/%Y %H:%M:%S')}."
+                ),
+                usuario=func,
+                nivel='INFO',
+            )
+
+            if func.debe_cambiar_clave:
+                messages.success(
+                    request,
+                    "Términos y Condiciones y Política de Privacidad aceptados y registrados. Ahora establezca su contraseña personal definitiva."
+                )
+                return redirect('cambiar_clave_obligatorio')
+            messages.success(request, "Términos y Condiciones aceptados correctamente. Bienvenido/a al SGR.")
+            return redirect('dashboard_inicio')
+
+    return render(request, 'aceptar_terminos_obligatorio.html', {'funcionario': func})
+
+
+@login_required(login_url='login')
 def cambiar_clave_obligatorio_view(request):
     func = getattr(request.user, 'funcionario', None)
+
+    # Garantizar orden estricto: Términos y Condiciones SIEMPRE antes de crear la contraseña definitiva
+    if not request.user.is_superuser and func and not func.acepto_confidencialidad:
+        messages.info(request, "Primero debe aceptar los Términos y Condiciones de Uso antes de definir su contraseña definitiva.")
+        return redirect('aceptar_terminos_obligatorio')
 
     if request.method == 'POST':
         nueva_clave = request.POST.get('nueva_clave', '').strip()
@@ -2876,8 +3029,10 @@ def cambiar_clave_obligatorio_view(request):
             if func:
                 func.debe_cambiar_clave = False
                 func.estado = 'ACTIVO'
-                func.acepto_confidencialidad = True
-                func.fecha_confidencialidad = timezone.now()
+                if not func.acepto_confidencialidad:
+                    func.acepto_confidencialidad = True
+                if not func.fecha_confidencialidad:
+                    func.fecha_confidencialidad = timezone.now()
                 func.save(update_fields=['debe_cambiar_clave', 'estado', 'acepto_confidencialidad', 'fecha_confidencialidad'])
             registrar_evento_auditoria(
                 request,
@@ -2945,11 +3100,13 @@ def recuperar_clave_view(request):
                     nivel='ADVERTENCIA',
                 )
 
-            BitacoraAuditoria.objects.create(
-                usuario=func,
+            registrar_evento_auditoria(
+                request,
                 modulo='Seguridad',
                 accion='Envío Código Recuperación',
-                detalle=f"Se envió código de verificación al correo {func.correo}."
+                detalle=f"Se envió código de verificación al correo {func.correo}.",
+                usuario=func,
+                nivel='INFO',
             )
 
         messages.info(request, "Hemos enviado un código de 6 dígitos a su correo electrónico registrado.")
@@ -3082,11 +3239,13 @@ def gestiones_sociales_view(request):
             requerimiento=requerimiento
         )
 
-        BitacoraAuditoria.objects.create(
-            usuario=func_actual,
+        registrar_evento_auditoria(
+            request,
             modulo='Gestiones Sociales',
             accion='Ingreso de Caso',
-            detalle=f"Se ingresó el caso social {nueva_gs.codigo} para el vecino {vecino_obj.rut}."
+            detalle=f"Se ingresó el caso social {nueva_gs.codigo} para el vecino {vecino_obj.nombre_completo} ({vecino_obj.rut}).",
+            usuario=func_actual,
+            nivel='INFO',
         )
         messages.success(request, f"Gestión Social {nueva_gs.codigo} ingresada con éxito.")
         return redirect('gestiones_sociales')
@@ -3134,6 +3293,9 @@ def actualizar_etapa_social(request, pk):
             )
             return redirect('gestiones_sociales')
 
+        campos_gs = ['fecha_visita', 'fecha_informe', 'fecha_beneficio', 'estado', 'observaciones']
+        snap_antes = capturar_estado_objeto(gs, campos=campos_gs)
+
         fecha_v = request.POST.get('fecha_visita')
         fecha_i = request.POST.get('fecha_informe')
         fecha_b = request.POST.get('fecha_beneficio')
@@ -3145,18 +3307,21 @@ def actualizar_etapa_social(request, pk):
         else:
             if gs.estado == 'RECHAZADA':
                 gs.estado = 'INGRESADA'
-            gs.fecha_visita = fecha_v if fecha_v else None
-            gs.fecha_informe = fecha_i if fecha_i else None
-            gs.fecha_beneficio = fecha_b if fecha_b else None
+            gs.fecha_visita = parse_date(fecha_v) if fecha_v else None
+            gs.fecha_informe = parse_date(fecha_i) if fecha_i else None
+            gs.fecha_beneficio = parse_date(fecha_b) if fecha_b else None
             gs.observaciones = request.POST.get('observaciones', '')
 
         gs.save()
+        resumen_diff = generar_resumen_cambios(snap_antes, gs, campos=campos_gs)
 
-        BitacoraAuditoria.objects.create(
-            usuario=func_actual,
+        registrar_evento_auditoria(
+            request,
             modulo='Gestiones Sociales',
             accion='Actualización de Etapas',
-            detalle=f"Caso {gs.codigo} actualizado a '{gs.get_estado_display()}'. Demora: {gs.dias_demora} días."
+            detalle=f"Caso {gs.codigo} actualizado a '{gs.get_estado_display()}' (Demora: {gs.dias_demora} días). {resumen_diff}",
+            usuario=func_actual,
+            nivel='INFO',
         )
         messages.success(request, f"Etapas del caso {gs.codigo} actualizadas correctamente. (Demora actual: {gs.dias_demora} días).")
 
@@ -3173,8 +3338,17 @@ def reportes_bitacora_view(request):
 
     modulo_filtro = request.GET.get('modulo', '').strip()
     q_bitacora = request.GET.get('q', '').strip()
+    fecha_desde_raw = request.GET.get('fecha_desde', '').strip()
+    fecha_hasta_raw = request.GET.get('fecha_hasta', '').strip()
+    fecha_desde = parse_date(fecha_desde_raw) if fecha_desde_raw else None
+    fecha_hasta = parse_date(fecha_hasta_raw) if fecha_hasta_raw else None
 
-    bitacora = BitacoraAuditoria.objects.select_related('usuario').order_by('-fecha_hora')
+    if fecha_desde and fecha_hasta and fecha_hasta < fecha_desde:
+        fecha_desde, fecha_hasta = fecha_hasta, fecha_desde
+        fecha_desde_raw = fecha_desde.isoformat()
+        fecha_hasta_raw = fecha_hasta.isoformat()
+
+    bitacora = BitacoraAuditoria.objects.select_related('usuario', 'usuario__user').order_by('-fecha_hora')
     if not es_admin_o_verif and func_actual:
         bitacora = bitacora.filter(usuario__delegacion=func_actual.delegacion)
 
@@ -3184,6 +3358,9 @@ def reportes_bitacora_view(request):
         bitacora = bitacora.filter(
             Q(accion__icontains=q_bitacora) |
             Q(detalle__icontains=q_bitacora) |
+            Q(actor_etiqueta__icontains=q_bitacora) |
+            Q(modulo__icontains=q_bitacora) |
+            Q(ip_origen__icontains=q_bitacora) |
             Q(usuario__nombres__icontains=q_bitacora) |
             Q(usuario__apellidos__icontains=q_bitacora)
         )
@@ -3194,20 +3371,36 @@ def reportes_bitacora_view(request):
     if not es_admin_o_verif and func_actual:
         historial_tubo = historial_tubo.filter(autor__delegacion=func_actual.delegacion)
 
+    # Filtro por calendario: si solo se indica fecha_desde, filtra ese día exacto; si se indican ambas, filtra el rango inclusivo
+    if fecha_desde and fecha_hasta:
+        bitacora = bitacora.filter(fecha_hora__date__gte=fecha_desde, fecha_hora__date__lte=fecha_hasta)
+        historial_tubo = historial_tubo.filter(fecha__date__gte=fecha_desde, fecha__date__lte=fecha_hasta)
+    elif fecha_desde:
+        bitacora = bitacora.filter(fecha_hora__date=fecha_desde)
+        historial_tubo = historial_tubo.filter(fecha__date=fecha_desde)
+    elif fecha_hasta:
+        bitacora = bitacora.filter(fecha_hora__date__lte=fecha_hasta)
+        historial_tubo = historial_tubo.filter(fecha__date__lte=fecha_hasta)
+
+    total_bitacora_filtrada = bitacora.count()
+    hay_filtro_calendario = bool(fecha_desde or fecha_hasta)
+    limite_bitacora = 500 if (hay_filtro_calendario or q_bitacora or modulo_filtro) else 150
+    limite_historial = 150 if hay_filtro_calendario else 40
+
     resumen_sistema = {
         'total_actividades': Actividad.objects.count(),
         'aprobadas': Actividad.objects.filter(estado_verificacion='APROBADA_PONDERA').count(),
         'compromisos_tubo': Actividad.objects.filter(ingresa_al_tubo=True).count(),
         'cartas': TuboCarta.objects.count(),
         'hitos': Hito.objects.count(),
-        'eventos_auditoria': bitacora.count(),
+        'eventos_auditoria': total_bitacora_filtrada,
     }
 
-    modulos_disponibles = BitacoraAuditoria.objects.values_list('modulo', flat=True).distinct()
+    modulos_disponibles = BitacoraAuditoria.objects.values_list('modulo', flat=True).distinct().order_by('modulo')
 
     # Panel de Monitoreo de Incidentes de Ciberseguridad (Ley N° 21.663 - ANCI / CSIRT 3h)
     hace_24h = timezone.now() - timezone.timedelta(hours=24)
-    alertas_qs = BitacoraAuditoria.objects.filter(nivel__in=['ADVERTENCIA', 'ALERTA', 'CRITICO']).select_related('usuario').order_by('-fecha_hora')
+    alertas_qs = BitacoraAuditoria.objects.filter(nivel__in=['ADVERTENCIA', 'ALERTA', 'CRITICO']).select_related('usuario', 'usuario__user').order_by('-fecha_hora')
     if not es_admin_o_verif and func_actual:
         alertas_qs = alertas_qs.filter(Q(usuario__delegacion=func_actual.delegacion) | Q(usuario__isnull=True))
 
@@ -3220,15 +3413,22 @@ def reportes_bitacora_view(request):
         'mfa_activos': Funcionario.objects.filter(mfa_habilitado=True).count(),
     }
 
+    hoy_local = timezone.localdate()
     return render(request, 'reportes_bitacora.html', {
-        'bitacora': bitacora[:120],
+        'bitacora': bitacora[:limite_bitacora],
+        'total_bitacora_filtrada': total_bitacora_filtrada,
         'alertas_seguridad': alertas_qs[:25],
         'resumen_seguridad': resumen_seguridad,
-        'historial_tubo': historial_tubo[:30],
+        'historial_tubo': historial_tubo[:limite_historial],
         'resumen': resumen_sistema,
         'modulos_disponibles': modulos_disponibles,
         'modulo_filtro': modulo_filtro,
         'q': q_bitacora,
+        'fecha_desde': fecha_desde_raw if fecha_desde else '',
+        'fecha_hasta': fecha_hasta_raw if fecha_hasta else '',
+        'hay_filtro_calendario': hay_filtro_calendario,
+        'hoy_iso': hoy_local.isoformat(),
+        'hace_7_dias_iso': (hoy_local - timezone.timedelta(days=7)).isoformat(),
         'es_admin_seguridad': bool(request.user.is_superuser or (func_actual and func_actual.es_admin)),
     })
 
@@ -3279,36 +3479,52 @@ def exportar_reporte_csv(request):
     writer.writerow(sanear_fila_csv(['Fecha y Hora de Generacion:', fecha_gen, 'Delegacion:', delegacion_nombre, 'Trimestre:', trimestre_str]))
     writer.writerow([])
 
+    fecha_desde_csv = parse_date(request.GET.get('fecha_desde', '').strip() or '')
+    fecha_hasta_csv = parse_date(request.GET.get('fecha_hasta', '').strip() or '')
+    modulo_csv = request.GET.get('modulo', '').strip()
+
     if nombre_seguro == 'incidentes_anci':
         writer.writerow(sanear_fila_csv(['INFORME TECNICO DE EVENTOS Y ALERTAS DE CIBERSEGURIDAD (LEY N 21.663 - ANCI / CSIRT)']))
-        writer.writerow(sanear_fila_csv(['Fecha y Hora', 'Nivel', 'IP Origen', 'Usuario', 'Modulo', 'Accion', 'Detalle', 'User-Agent']))
-        qs = BitacoraAuditoria.objects.filter(nivel__in=['ADVERTENCIA', 'ALERTA', 'CRITICO']).select_related('usuario').order_by('-fecha_hora')
+        writer.writerow(sanear_fila_csv(['Fecha y Hora', 'Nivel', 'IP Origen', 'Usuario / Actor', 'Modulo', 'Accion', 'Detalle', 'User-Agent']))
+        qs = BitacoraAuditoria.objects.filter(nivel__in=['ADVERTENCIA', 'ALERTA', 'CRITICO']).select_related('usuario', 'usuario__user').order_by('-fecha_hora')
         if not es_admin_o_verif and func_actual:
             qs = qs.filter(Q(usuario__delegacion=func_actual.delegacion) | Q(usuario__isnull=True))
+        if fecha_desde_csv and fecha_hasta_csv:
+            qs = qs.filter(fecha_hora__date__gte=fecha_desde_csv, fecha_hora__date__lte=fecha_hasta_csv)
+        elif fecha_desde_csv:
+            qs = qs.filter(fecha_hora__date=fecha_desde_csv)
+        elif fecha_hasta_csv:
+            qs = qs.filter(fecha_hora__date__lte=fecha_hasta_csv)
         for b in qs:
-            autor = b.usuario.nombre_completo if b.usuario else 'Sistema / Anonimo'
             writer.writerow(sanear_fila_csv([
                 timezone.localtime(b.fecha_hora).strftime('%d/%m/%Y %H:%M:%S'),
                 b.nivel,
                 b.ip_origen or '-',
-                autor,
+                b.autor_display,
                 b.modulo,
                 b.accion,
                 b.detalle,
                 b.user_agent or '-',
             ]))
     elif nombre_seguro == 'bitacora':
-        writer.writerow(sanear_fila_csv(['Fecha y Hora', 'Nivel', 'IP Origen', 'Usuario', 'Modulo', 'Accion', 'Detalle']))
-        qs = BitacoraAuditoria.objects.select_related('usuario').order_by('-fecha_hora')
+        writer.writerow(sanear_fila_csv(['Fecha y Hora', 'Nivel', 'IP Origen', 'Usuario / Actor', 'Modulo', 'Accion', 'Detalle']))
+        qs = BitacoraAuditoria.objects.select_related('usuario', 'usuario__user').order_by('-fecha_hora')
         if not es_admin_o_verif and func_actual:
             qs = qs.filter(usuario__delegacion=func_actual.delegacion)
+        if modulo_csv:
+            qs = qs.filter(modulo__iexact=modulo_csv)
+        if fecha_desde_csv and fecha_hasta_csv:
+            qs = qs.filter(fecha_hora__date__gte=fecha_desde_csv, fecha_hora__date__lte=fecha_hasta_csv)
+        elif fecha_desde_csv:
+            qs = qs.filter(fecha_hora__date=fecha_desde_csv)
+        elif fecha_hasta_csv:
+            qs = qs.filter(fecha_hora__date__lte=fecha_hasta_csv)
         for b in qs:
-            autor = b.usuario.nombre_completo if b.usuario else 'Sistema'
             writer.writerow(sanear_fila_csv([
                 timezone.localtime(b.fecha_hora).strftime('%d/%m/%Y %H:%M:%S'),
                 b.nivel,
                 b.ip_origen or '-',
-                autor,
+                b.autor_display,
                 b.modulo,
                 b.accion,
                 b.detalle,
@@ -3645,7 +3861,18 @@ def vecino_exportar_datos_view(request, pk):
 
 @roles_requeridos('ADMIN')
 def vecino_toggle_bloqueo_view(request, pk):
-    """Derecho de Bloqueo Temporal (ARCOPB): congela el uso activo de datos del vecino sin destruir el registro."""
+    """Derecho de Bloqueo Temporal (ARCOPB): reservado al Superusuario técnico por seguridad de datos."""
+    if not request.user.is_superuser:
+        registrar_evento_auditoria(
+            request,
+            modulo='Seguridad / Vecinos',
+            accion='Acceso Denegado (Solo Superusuario)',
+            detalle=f"Intento bloqueado de modificar bloqueo ARCOPB del vecino #{pk} desde cuenta no-Superusuario.",
+            nivel='ALERTA',
+        )
+        messages.error(request, "Por seguridad institucional, la modificación o bloqueo de datos de vecinos es exclusiva del Superusuario.")
+        return redirect('vecinos_list')
+
     if request.method != 'POST':
         return redirect('vecinos_list')
 
@@ -3672,9 +3899,19 @@ def vecino_toggle_bloqueo_view(request, pk):
 @roles_requeridos('ADMIN')
 def vecino_anonimizar_view(request, pk):
     """
-    Derecho de Supresión / Cancelación compatible con trazabilidad pública:
-    anonimiza los datos identificables del vecino sin eliminar las métricas históricas de metas.
+    Derecho de Supresión / Cancelación (ARCOPB): reservado al Superusuario técnico por seguridad de datos.
     """
+    if not request.user.is_superuser:
+        registrar_evento_auditoria(
+            request,
+            modulo='Seguridad / Vecinos',
+            accion='Acceso Denegado (Solo Superusuario)',
+            detalle=f"Intento bloqueado de anonimizar al vecino #{pk} desde cuenta no-Superusuario.",
+            nivel='ALERTA',
+        )
+        messages.error(request, "Por seguridad institucional, la supresión o anonimización de vecinos es exclusiva del Superusuario.")
+        return redirect('vecinos_list')
+
     if request.method != 'POST':
         return redirect('vecinos_list')
 
@@ -3721,4 +3958,11 @@ def vecino_anonimizar_view(request, pk):
 
 def politica_privacidad_view(request):
     """Pantalla institucional con la Política de Privacidad, Confidencialidad y Marco Legal del SGR."""
-    return render(request, 'politica_privacidad.html')
+    func = getattr(request.user, 'funcionario', None) if request.user.is_authenticated else None
+    return render(request, 'politica_privacidad.html', {'funcionario': func})
+
+
+def terminos_condiciones_view(request):
+    """Pantalla institucional de consulta permanente de los Términos y Condiciones de Uso y Confidencialidad del SGR."""
+    func = getattr(request.user, 'funcionario', None) if request.user.is_authenticated else None
+    return render(request, 'terminos_condiciones.html', {'funcionario': func})

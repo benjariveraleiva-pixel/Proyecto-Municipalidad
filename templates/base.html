@@ -10,10 +10,10 @@
     <!-- Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
     <!-- Nuestro CSS Institucional Granate y Blanco -->
-    <link rel="stylesheet" href="{% static 'css/municipalidad.css' %}?v=20261205d">
+    <link rel="stylesheet" href="{% static 'css/municipalidad.css' %}?v=20261210a">
     <!-- Driver.js + Estilos Tour Virtual SGR -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css">
-    <link rel="stylesheet" href="{% static 'css/sgr_tour.css' %}?v=20261205d">
+    <link rel="stylesheet" href="{% static 'css/sgr_tour.css' %}?v=20261210a">
     <!-- Buscador en Vivo SGR (Filtros y Tablas KPI) -->
     <link rel="stylesheet" href="{% static 'css/sgr_live_select.css' %}?v=20261205b">
     <!-- Rediseño Responsivo Móvil SGR (< 992px) -->
@@ -396,17 +396,41 @@
 
             <!-- Título institucional completo en Tablet / Escritorio (>= 768px) -->
             {% if request.user.is_superuser %}
-                <span class="d-none d-md-inline">Panel de Administración del Sistema (SGR)</span>
+                <span class="d-none d-md-inline topbar-title-text">Panel de Administración del Sistema (SGR)</span>
                 <span class="topbar-badge">Acceso Exclusivo Superusuario</span>
             {% else %}
-                <span class="d-none d-md-inline">Sistema de Gestión de Resultados (SGR)</span>
+                <span class="d-none d-md-inline topbar-title-text">Sistema de Gestión de Resultados (SGR)</span>
                 {% if trimestre_activo %}
-                    <span class="topbar-badge">{{ trimestre_activo.nombre }} · {{ trimestre_activo.anio }}</span>
+                    <span class="topbar-badge">{% if trimestre_activo.anio|stringformat:"s" in trimestre_activo.nombre %}{{ trimestre_activo.nombre }}{% else %}{{ trimestre_activo.nombre }} · {{ trimestre_activo.anio }}{% endif %}</span>
                 {% endif %}
             {% endif %}
         </div>
 
         <div class="d-flex align-items-center gap-2 gap-lg-3 topbar-right-actions flex-shrink-0">
+            <div class="dropdown">
+                <button type="button" id="btnTerminosTopbarSGR" class="sgr-help-btn" data-bs-toggle="dropdown" aria-expanded="false" data-tour="topbar-terminos" title="Documentos Legales: Términos y Condiciones / Política de Privacidad" aria-label="Abrir Documentos Legales">
+                    <i class="bi bi-file-earmark-text-fill"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 mt-2 py-2 sgr-legal-dropdown-menu" aria-labelledby="btnTerminosTopbarSGR" style="min-width: 245px; border-radius: 12px; z-index: 1085;">
+                    <li>
+                        <h6 class="dropdown-header text-uppercase fw-bold" style="font-size: 0.68rem; letter-spacing: 0.6px; color: var(--muni-granate);">
+                            <i class="bi bi-bank2 me-1"></i>Marco Legal SGR
+                        </h6>
+                    </li>
+                    <li>
+                        <a class="dropdown-item d-flex align-items-center gap-2 py-2 small fw-semibold" href="{% url 'terminos_condiciones' %}">
+                            <i class="bi bi-file-earmark-text-fill text-danger"></i>
+                            <span>Términos y Condiciones</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item d-flex align-items-center gap-2 py-2 small fw-semibold" href="{% url 'politica_privacidad' %}">
+                            <i class="bi bi-shield-lock-fill text-danger"></i>
+                            <span>Política de Privacidad</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
             <button type="button" id="btnCentroAyudaSGR" class="sgr-help-btn" data-tour="topbar-ayuda" title="Centro de Ayuda y Tutoriales Interactivos" aria-label="Abrir Centro de Ayuda">
                 <i class="bi bi-question-lg"></i>
             </button>
@@ -548,7 +572,10 @@
             <div class="text-center text-muted mb-1" style="font-size: 0.7rem;">
                 <i class="bi bi-info-circle me-1"></i>Si elige un tema de otra pantalla, el sistema navegará y lo abrirá automáticamente.
             </div>
-            <div class="text-center">
+            <div class="text-center d-flex flex-column gap-1">
+                <a href="{% url 'terminos_condiciones' %}" class="text-decoration-none fw-semibold" style="font-size: 0.72rem; color: var(--muni-granate);">
+                    <i class="bi bi-file-earmark-text-fill me-1"></i>Términos y Condiciones de Uso y Confidencialidad
+                </a>
                 <a href="{% url 'politica_privacidad' %}" class="text-decoration-none fw-semibold" style="font-size: 0.72rem; color: var(--muni-granate);">
                     <i class="bi bi-shield-lock-fill me-1"></i>Política de Privacidad y Cumplimiento Legal (Leyes 19.628, 21.719 y 21.663)
                 </a>
@@ -656,8 +683,8 @@
     {% block extra_js %}{% endblock %}
     {% if sgr_tour_config %}
         <script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js"></script>
-        <script src="{% static 'js/sgr_tour_guiones.js' %}?v=20261203d"></script>
-        <script src="{% static 'js/sgr_tour_engine.js' %}?v=20261205d"></script>
+        <script src="{% static 'js/sgr_tour_guiones.js' %}?v=20261210a"></script>
+        <script src="{% static 'js/sgr_tour_engine.js' %}?v=20261210a"></script>
     {% endif %}
 </body>
 </html>

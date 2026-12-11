@@ -512,6 +512,22 @@ body.driver-active.sgr-tour-in-main .sgr-topbar-tour-mask {
     display: block;
 }
 
+/* Estabilidad visual absoluta del Popover (evita saltos o desorden al cambiar de paso) */
+.driver-popover.sgr-driver-popover {
+    transition: opacity 0.14s ease !important;
+    will-change: opacity;
+}
+
+body.sgr-tour-switching .driver-popover.sgr-driver-popover {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    transition: none !important;
+}
+
+body.sgr-tour-switching .collapse {
+    transition: none !important;
+}
+
 /* Congelar animaciones de entrada y elevación hover antes y durante el tour */
 body.sgr-tour-no-anim .animate-fade-up,
 body.driver-active .animate-fade-up {

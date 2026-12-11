@@ -1,0 +1,46 @@
+<div class="sgr-privacy-doc small text-secondary" style="line-height: 1.65;">
+    <div class="alert alert-light border-start border-4 small mb-4" style="border-left-color: var(--muni-crimson) !important;">
+        <strong>Deber de Confidencialidad y Uso Autorizado:</strong> El acceso al SGR está reservado exclusivamente a funcionarios y personal autorizado de la Ilustre Municipalidad de La Serena. Toda consulta, descarga, modificación o intento de acceso queda registrado con dirección IP, usuario y marca de tiempo en una bitácora forense inmutable.
+    </div>
+
+    <h6 class="fw-bold mb-2" style="color: var(--muni-granate);"><i class="bi bi-bank2 me-2"></i>1. Normativa Legal Aplicable</h6>
+    <ul class="small text-secondary mb-4">
+        <li><strong>Ley N° 19.628 y Ley N° 21.719 / Ley N° 21.855 (Protección de Datos Personales):</strong> Regula el tratamiento lícito, finalidad específica, proporcionalidad y protección de datos personales y sensibles (incluyendo casos sociales DIDECO) de vecinos y dirigentes, garantizando los derechos <strong>ARCOPB</strong> (Acceso, Rectificación, Cancelación/Anonimización, Oposición, Portabilidad y Bloqueo).</li>
+        <li><strong>Ley N° 21.663 (Ley Marco de Ciberseguridad — ANCI / CSIRT Nacional):</strong> Establece medidas técnicas de prevención, control de accesos privilegiados (MFA opcional), limitación de fuerza bruta por cuenta e IP, conservación de registros de auditoría por al menos 12 meses y preparación para notificación temprana de incidentes en 3 horas.</li>
+        <li><strong>Ley N° 21.180 y Decreto Supremo N° 7/2023 (Transformación Digital y Norma Técnica de Seguridad):</strong> Exige confidencialidad, integridad documental mediante sellado criptográfico <strong>SHA-256</strong>, trazabilidad en 5 etapas y control de acceso por rol (RBAC).</li>
+        <li><strong>Ley N° 19.880, Ley N° 20.285 y Ley N° 21.459:</strong> Rigen los plazos de respuesta administrativa, reserva de datos de terceros y prevención/trazabilidad de delitos informáticos.</li>
+    </ul>
+
+    <h6 class="fw-bold mb-2" style="color: var(--muni-granate);"><i class="bi bi-shield-check me-2"></i>2. Salvaguardas Técnicas Activas en el SGR</h6>
+    <div class="row g-3 small mb-4">
+        <div class="col-md-6">
+            <div class="p-3 rounded border bg-light h-100">
+                <div class="fw-bold text-dark mb-1"><i class="bi bi-key-fill text-danger me-1"></i>Autenticación y Sesiones</div>
+                <p class="text-muted mb-0">Cierre automático al cerrar la ventana, expiración tras 30 minutos de inactividad, contraseñas robustas (≥10 caracteres), bloqueo anti fuerza bruta por cuenta e IP, y soporte de Doble Factor (MFA).</p>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="p-3 rounded border bg-light h-100">
+                <div class="fw-bold text-dark mb-1"><i class="bi bi-fingerprint text-danger me-1"></i>Integridad y Archivos Privados</div>
+                <p class="text-muted mb-0">Validación de firma binaria (magic bytes), renombrado UUID, acceso autenticado por delegación (sin exposición pública de <code>/media/</code>) y verificación en vivo de sellos SHA-256.</p>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="p-3 rounded border bg-light h-100">
+                <div class="fw-bold text-dark mb-1"><i class="bi bi-journal-lock text-danger me-1"></i>Auditoría Inmutable</div>
+                <p class="text-muted mb-0">La Bitácora de Auditoría y el Historial del Tubo bloquean ediciones y borrados a nivel de modelo y vistas, exportando reportes saneados contra inyección CSV e informes ANCI/CSIRT.</p>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="p-3 rounded border bg-light h-100">
+                <div class="fw-bold text-dark mb-1"><i class="bi bi-person-check-fill text-danger me-1"></i>Derechos ARCOPB de Vecinos</div>
+                <p class="text-muted mb-0">Exportación estructurada en JSON (portabilidad), bloqueo temporal de tratamiento y anonimización definitiva que protege las métricas institucionales sin conservar identidad personal.</p>
+            </div>
+        </div>
+    </div>
+
+    <h6 class="fw-bold mb-2" style="color: var(--muni-granate);"><i class="bi bi-envelope-check me-2"></i>3. Ejercicio de Derechos y Reporte de Incidentes</h6>
+    <p class="small text-secondary mb-0">
+        Cualquier vecino puede solicitar el acceso, rectificación, bloqueo o supresión de sus datos personales ante la Delegación Municipal correspondiente o a través del Encargado de Protección de Datos. Todo funcionario que detecte un acceso no autorizado, pérdida de credenciales o alteración documental debe reportarlo inmediatamente al Administrador SGR y al Encargado de Ciberseguridad Institucional.
+    </p>
+</div>

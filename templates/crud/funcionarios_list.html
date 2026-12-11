@@ -7,7 +7,7 @@
             <h4 class="fw-bold mb-0" style="color: var(--muni-granate);">
                 <i class="bi bi-person-badge-fill me-2"></i>Gestión de Funcionarios Municipales
             </h4>
-            <small class="text-muted">Administración interna de cuentas, delegaciones, cargos y roles del SGR</small>
+            <small class="text-muted">Alta y consulta de cuentas institucionales (la edición de datos existentes es exclusiva del Superusuario)</small>
         </div>
         <div class="d-flex gap-2">
             <form method="get" class="d-flex gap-2" data-tour="func-buscador">
@@ -28,8 +28,8 @@
                     <th>RUT / Contacto</th>
                     <th>Cargo y Delegación</th>
                     <th>Roles SGR</th>
-                    <th>Estado</th>
-                    <th>Acciones</th>
+                    <th>Estado / Términos</th>
+                    <th>Edición</th>
                 </tr>
             </thead>
             <tbody>
@@ -61,11 +61,20 @@
                         {% else %}
                             <span class="badge bg-secondary">Inactivo</span>
                         {% endif %}
+                        {% if f.acepto_confidencialidad %}
+                            <small class="d-block text-success mt-1" style="font-size: 0.68rem;">
+                                <i class="bi bi-file-earmark-check-fill me-1"></i>Términos OK
+                            </small>
+                        {% else %}
+                            <small class="d-block text-warning-emphasis mt-1" style="font-size: 0.68rem;">
+                                <i class="bi bi-hourglass-split me-1"></i>Pendiente Términos
+                            </small>
+                        {% endif %}
                     </td>
                     <td>
-                        <a href="{% url 'funcionarios_editar' f.id %}" class="btn btn-sm btn-outline-danger py-0 px-2">
-                            <i class="bi bi-pencil-square me-1"></i>Editar
-                        </a>
+                        <span class="badge bg-light text-secondary border py-1 px-2" style="font-size: 0.72rem;" title="Por seguridad, solo el Superusuario puede modificar datos de funcionarios">
+                            <i class="bi bi-shield-lock-fill me-1"></i>Solo Superusuario
+                        </span>
                     </td>
                 </tr>
                 {% empty %}

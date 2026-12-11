@@ -1191,11 +1191,11 @@
                     popover: {
                         title: 'Auditoría de Evidencias y Dictamen (5 Decisiones)',
                         description:
-                            'Para cada actividad puede abrir sus evidencias (antes y después), consultar su seguimiento de 5 etapas y emitir un dictamen:<ul>' +
-                            '<li><strong>✅ Aprobar, Pondera y Cerrar Etapa 5:</strong> suma a la meta y bloquea edición.</li>' +
-                            '<li><strong>☑️ Aprobar y No Pondera:</strong> valida la gestión sin peso en meta.</li>' +
-                            '<li><strong>⚠️ Solicitar Antecedentes:</strong> devuelve el caso con observación al funcionario.</li>' +
-                            '<li><strong>❌ Rechazar / 🚫 Anular:</strong> descarta el registro dejando trazabilidad en bitácora.</li></ul>',
+                            'Puede revisar y aprobar/observar/rechazar cada evidencia individual por etapa sin cerrar la actividad. Al aprobar la evidencia de Etapa 4 (o si la actividad vence), se habilita el dictamen final:<ul>' +
+                            '<li><strong>Aprobar, Pondera y Cerrar Etapa 5:</strong> suma a la meta y bloquea edición.</li>' +
+                            '<li><strong>Aprobar y No Pondera:</strong> valida la gestión sin peso en meta.</li>' +
+                            '<li><strong>Solicitar Antecedentes:</strong> devuelve el caso con observación al funcionario.</li>' +
+                            '<li><strong>Rechazar / Anular:</strong> descarta el registro dejando trazabilidad en bitácora.</li></ul>',
                         side: 'top',
                         align: 'start'
                     }
@@ -1231,7 +1231,7 @@
                     element: '[data-tour="rep-bitacora"]',
                     popover: {
                         title: 'Bitácora de Seguridad y Auditoría',
-                        description: 'Registra inmutablemente cada acción relevante (creaciones, ediciones, verificaciones, metas y cierres) con fecha/hora, funcionario autor, módulo y detalle. Incluye buscador instantáneo y filtro por módulo.',
+                        description: 'Registra inmutablemente cada movimiento del sistema (incluyendo modificaciones detalladas y acciones del Superusuario) con fecha/hora, actor, IP, módulo y cambios realizados. Incluye buscador instantáneo, filtro por módulo y filtro por días del calendario.',
                         side: 'right',
                         align: 'start'
                     }
@@ -1266,8 +1266,8 @@
                 {
                     element: '[data-tour="vecinos-tabla"]',
                     popover: {
-                        title: 'Listado y Edición del Catastro de Vecinos',
-                        description: 'Visualice todos los vecinos registrados con su RUT, contacto, territorio y estado (Activo/Inactivo), y actualice sus datos desde el botón <strong>Editar</strong>.',
+                        title: 'Catastro Completo de Vecinos',
+                        description: 'Visualice todos los vecinos con su RUT, nombre, dirección, contacto, delegación y territorio. Por seguridad, la modificación de registros existentes está reservada exclusivamente al Superusuario técnico.',
                         side: 'top',
                         align: 'start'
                     }
@@ -1344,7 +1344,7 @@
                     popover: {
                         title: 'Control de Roles, Delegaciones y Estados',
                         description:
-                            'Muestra usuario, RUT, cargo, delegación, <strong>Roles SGR</strong> asignados y estado de cuenta (Activo, Pendiente, Bloqueado o Inactivo). Use <strong>Editar</strong> para modificar permisos o reactivar cuentas.',
+                            'Muestra usuario, RUT, cargo, delegación, <strong>Roles SGR</strong>, estado de cuenta y constancia de aceptación de Términos y Condiciones. Por seguridad, las modificaciones posteriores son exclusivas del Superusuario técnico.',
                         side: 'top',
                         align: 'start'
                     }

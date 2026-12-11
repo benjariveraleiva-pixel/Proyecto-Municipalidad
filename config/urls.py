@@ -58,7 +58,9 @@ urlpatterns = [
     path('verificacion/<int:pk>/dictaminar/', views.dictaminar_actividad_view, name='dictaminar_actividad'),
     path('verificacion/evidencia/<int:pk>/dictaminar/', views.dictaminar_evidencia_view, name='dictaminar_evidencia'),
 
-    # Seguridad de Cuentas (Primer acceso y Flujo de 3 pasos de Recuperación)
+    # Seguridad de Cuentas (Términos obligatorios, Primer acceso y Recuperación en 3 pasos)
+    path('seguridad/terminos-obligatorios/', views.aceptar_terminos_obligatorio_view, name='aceptar_terminos_obligatorio'),
+    path('seguridad/terminos-condiciones/', views.terminos_condiciones_view, name='terminos_condiciones'),
     path('seguridad/activar-cuenta/', views.cambiar_clave_obligatorio_view, name='cambiar_clave_obligatorio'),
     path('seguridad/recuperar-clave/', views.recuperar_clave_view, name='recuperar_clave'),
     path('seguridad/verificar-codigo/', views.verificar_codigo_view, name='verificar_codigo_recuperacion'),

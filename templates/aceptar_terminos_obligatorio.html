@@ -1,0 +1,257 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Términos, Condiciones y Política de Privacidad | SGR Municipalidad de La Serena</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/municipalidad.css' %}">
+    <style>
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, var(--muni-granate-dark) 0%, var(--muni-crimson) 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem 1rem;
+            overflow-y: auto !important;
+            height: auto !important;
+        }
+        .terms-card {
+            max-width: 880px;
+            width: 100%;
+            background: #FFFFFF;
+            border-radius: 18px;
+            overflow: hidden;
+            box-shadow: 0 25px 55px -12px rgba(0, 0, 0, 0.48);
+        }
+        .terms-header {
+            background: linear-gradient(135deg, var(--muni-granate-dark), var(--muni-crimson));
+            color: #FFFFFF;
+            padding: 1.35rem 1.8rem;
+            border-bottom: 3px solid var(--muni-gold);
+        }
+        .terms-nav-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
+        }
+        .terms-pill-btn {
+            border: 1px solid #CBD5E1;
+            background: #F8FAFC;
+            color: #334155;
+            border-radius: 999px;
+            padding: 0.35rem 0.9rem;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.16s ease;
+        }
+        .terms-pill-btn:hover {
+            border-color: var(--muni-crimson);
+            color: var(--muni-granate);
+            background: #FFF5F6;
+        }
+        .terms-pill-btn.active {
+            background: var(--muni-granate);
+            border-color: var(--muni-granate);
+            color: #FFFFFF;
+        }
+        .terms-scroll-box {
+            max-height: 50vh;
+            overflow-y: auto;
+            padding: 1.35rem 1.5rem;
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 12px;
+            scroll-behavior: smooth;
+        }
+        .terms-section-banner {
+            background: linear-gradient(90deg, rgba(107, 15, 26, 0.08), rgba(165, 28, 48, 0.02));
+            border-left: 4px solid var(--muni-granate);
+            border-radius: 8px;
+            padding: 0.65rem 0.95rem;
+            margin-bottom: 1rem;
+        }
+        .terms-accept-box {
+            background: #FFF5F6;
+            border: 1.5px solid rgba(165, 28, 48, 0.3);
+            border-radius: 12px;
+            padding: 0.95rem 1.15rem;
+        }
+        @media (max-width: 575.98px) {
+            .terms-header { padding: 1.1rem 1.1rem; }
+            .terms-scroll-box { max-height: 44vh; padding: 1rem; }
+        }
+    </style>
+    {% if sgr_session_guard_json %}
+    <script>
+        (function() {
+            try {
+                var guard = {{ sgr_session_guard_json|safe }};
+                function validarVentana() {
+                    if (guard.needs_logout) {
+                        document.documentElement.style.visibility = 'hidden';
+                        window.location.replace(guard.logout_url);
+                        return;
+                    }
+                    if (guard.init) {
+                        sessionStorage.setItem('sgr_window_token', guard.token);
+                        guard.init = false;
+                    } else if (sessionStorage.getItem('sgr_window_token') !== guard.token) {
+                        document.documentElement.style.visibility = 'hidden';
+                        window.location.replace(guard.logout_url);
+                    }
+                }
+                validarVentana();
+                window.addEventListener('pageshow', function(ev) {
+                    if (ev.persisted) validarVentana();
+                });
+            } catch (e) {}
+        })();
+    </script>
+    {% endif %}
+</head>
+<body>
+
+<div class="terms-card animate-fade-up">
+    <div class="terms-header d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="d-flex align-items-center gap-3">
+            <img src="{% static 'img/logo_blanco.jpg' %}" alt="Ilustre Municipalidad de La Serena" style="height: 52px; border-radius: 8px;">
+            <div>
+                <span class="badge bg-warning text-dark mb-1">
+                    <i class="bi bi-file-earmark-check-fill me-1"></i>Paso 1 de 2 · Aceptación Obligatoria de Primer Acceso
+                </span>
+                <h5 class="fw-bold mb-0 text-white">Términos y Condiciones · Política de Privacidad</h5>
+                <small class="text-white-50">Sistema de Gestión de Resultados (SGR) · Ilustre Municipalidad de La Serena</small>
+            </div>
+        </div>
+    </div>
+
+    <div class="p-3 p-md-4">
+        <p class="small text-muted mb-3">
+            Bienvenido/a <strong>{{ funcionario.nombre_completo|default:request.user.username }}</strong>
+            {% if funcionario.rut %}(RUT: <strong>{{ funcionario.rut }}</strong>){% endif %}.
+            Antes de crear su contraseña personal definitiva y habilitar su acceso al SGR, es obligatorio leer y aceptar los
+            <strong>Términos y Condiciones de Uso</strong> y la <strong>Política de Privacidad y Confidencialidad</strong> institucionales.
+        </p>
+
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} small py-2 mb-3">
+                    <i class="bi bi-info-circle-fill me-1"></i>{{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <!-- Navegación rápida entre ambos documentos dentro del cuadro -->
+        <div class="terms-nav-pills">
+            <button type="button" class="terms-pill-btn active" id="btnIrTerminos" data-target="seccionTerminosUso">
+                <i class="bi bi-file-earmark-text-fill"></i>1. Términos y Condiciones de Uso
+            </button>
+            <button type="button" class="terms-pill-btn" id="btnIrPrivacidad" data-target="seccionPoliticaPrivacidad">
+                <i class="bi bi-shield-lock-fill"></i>2. Política de Privacidad y Cumplimiento Legal
+            </button>
+        </div>
+
+        <div class="terms-scroll-box mb-3" id="cajaScrollTerminos">
+            <!-- PARTE I: TÉRMINOS Y CONDICIONES -->
+            <div id="seccionTerminosUso">
+                <div class="terms-section-banner">
+                    <div class="fw-bold small text-uppercase" style="color: var(--muni-granate); letter-spacing: 0.4px;">
+                        <i class="bi bi-file-earmark-text-fill me-1"></i>Parte I · Términos y Condiciones de Uso y Responsabilidades Legales
+                    </div>
+                </div>
+                {% include 'includes/terminos_texto_legal.html' %}
+            </div>
+
+            <hr class="my-4" style="border-top: 2px dashed #CBD5E1;">
+
+            <!-- PARTE II: POLÍTICA DE PRIVACIDAD -->
+            <div id="seccionPoliticaPrivacidad">
+                <div class="terms-section-banner">
+                    <div class="fw-bold small text-uppercase" style="color: var(--muni-granate); letter-spacing: 0.4px;">
+                        <i class="bi bi-shield-lock-fill me-1"></i>Parte II · Política de Privacidad, Seguridad de la Información y Confidencialidad
+                    </div>
+                </div>
+                {% include 'includes/politica_privacidad_texto.html' %}
+            </div>
+        </div>
+
+        <form method="post" id="formAceptarTerminos">
+            {% csrf_token %}
+            <div class="terms-accept-box mb-3">
+                <div class="form-check m-0">
+                    <input class="form-check-input" type="checkbox" name="acepto_terminos" value="SI" id="checkAceptoTerminos" required>
+                    <label class="form-check-label small fw-bold text-dark" for="checkAceptoTerminos" style="cursor: pointer;">
+                        Declaro haber leído íntegramente y acepto los <strong>Términos y Condiciones de Uso</strong> y la
+                        <strong>Política de Privacidad y Confidencialidad</strong> del SGR (Leyes N° 19.628, N° 21.719, N° 21.663, N° 21.180, N° 18.883 y N° 21.459),
+                        así como las consecuencias administrativas, civiles y penales derivadas de su incumplimiento. <span class="text-danger">*</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <a href="{% url 'logout' %}" class="btn btn-outline-secondary btn-sm fw-semibold" onclick="try{sessionStorage.removeItem('sgr_window_token');}catch(e){}">
+                    <i class="bi bi-box-arrow-left me-1"></i>No acepto · Cerrar sesión
+                </a>
+                <button type="submit" id="btnConfirmarTerminos" class="btn-muni py-2 px-4" disabled>
+                    <i class="bi bi-patch-check-fill me-1"></i>Aceptar y Continuar a Crear Contraseña
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    (function() {
+        var chk = document.getElementById('checkAceptoTerminos');
+        var btn = document.getElementById('btnConfirmarTerminos');
+        if (chk && btn) {
+            function syncBtn() {
+                btn.disabled = !chk.checked;
+                btn.style.opacity = chk.checked ? '1' : '0.55';
+            }
+            chk.addEventListener('change', syncBtn);
+            syncBtn();
+        }
+
+        var scrollBox = document.getElementById('cajaScrollTerminos');
+        var btnT = document.getElementById('btnIrTerminos');
+        var btnP = document.getElementById('btnIrPrivacidad');
+        var secP = document.getElementById('seccionPoliticaPrivacidad');
+
+        function setActivo(cual) {
+            if (btnT) btnT.classList.toggle('active', cual === 'terminos');
+            if (btnP) btnP.classList.toggle('active', cual === 'privacidad');
+        }
+
+        if (btnT && scrollBox) {
+            btnT.addEventListener('click', function() {
+                scrollBox.scrollTo({ top: 0, behavior: 'smooth' });
+                setActivo('terminos');
+            });
+        }
+        if (btnP && scrollBox && secP) {
+            btnP.addEventListener('click', function() {
+                var offset = secP.offsetTop - scrollBox.offsetTop - 12;
+                scrollBox.scrollTo({ top: Math.max(0, offset), behavior: 'smooth' });
+                setActivo('privacidad');
+            });
+        }
+        if (scrollBox && secP) {
+            scrollBox.addEventListener('scroll', function() {
+                var umbral = secP.offsetTop - scrollBox.offsetTop - 90;
+                setActivo(scrollBox.scrollTop >= umbral ? 'privacidad' : 'terminos');
+            }, { passive: true });
+        }
+    })();
+</script>
+</body>
+</html>

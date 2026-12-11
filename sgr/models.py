@@ -793,6 +793,7 @@ class BitacoraAuditoria(models.Model):
         ('CRITICO', 'Incidente Crítico'),
     ]
     usuario = models.ForeignKey(Funcionario, on_delete=models.SET_NULL, null=True, blank=True)
+    actor_etiqueta = models.CharField(max_length=160, blank=True, default='')
     modulo = models.CharField(max_length=80)
     accion = models.CharField(max_length=120)
     detalle = models.TextField()
@@ -800,6 +801,19 @@ class BitacoraAuditoria(models.Model):
     user_agent = models.CharField(max_length=255, blank=True, default='')
     nivel = models.CharField(max_length=15, choices=NIVELES_EVENTO, default='INFO')
     fecha_hora = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def autor_display(self):
+        if self.actor_etiqueta:
+            return self.actor_etiqueta
+        if self.usuario_id:
+            try:
+                if self.usuario.user.is_superuser:
+                    return f"{self.usuario.nombre_completo} (Superusuario · @{self.usuario.user.username})"
+            except Exception:
+                pass
+            return self.usuario.nombre_completo
+        return "Sistema"
 
     def save(self, *args, **kwargs):
         if self.pk is not None:

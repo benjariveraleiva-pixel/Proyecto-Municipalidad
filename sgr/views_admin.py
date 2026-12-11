@@ -8,7 +8,11 @@ from django.forms import modelform_factory
 from django.http import Http404
 from django.shortcuts import render, redirect, get_object_or_404
 
-from .security_utils import registrar_evento_auditoria
+from .security_utils import (
+    registrar_evento_auditoria,
+    capturar_estado_objeto,
+    generar_resumen_cambios,
+)
 from .models import (
     Delegacion, Territorio, Cargo, Rol, Funcionario,
     Vecino, JuntaVecinos, ParticipacionJunta, Hito,
@@ -416,13 +420,13 @@ ADMIN_MODELS = {
         'list_display': [
             ('fecha_hora', 'Fecha y Hora'),
             ('nivel', 'Nivel'),
-            ('usuario', 'Usuario'),
+            ('autor_display', 'Usuario / Actor'),
             ('ip_origen', 'IP Origen'),
             ('modulo', 'Módulo'),
             ('accion', 'Acción'),
             ('detalle', 'Detalle'),
         ],
-        'search_fields': ['modulo', 'accion', 'detalle', 'ip_origen', 'nivel', 'usuario__nombres', 'usuario__apellidos'],
+        'search_fields': ['modulo', 'accion', 'detalle', 'ip_origen', 'nivel', 'actor_etiqueta', 'usuario__nombres', 'usuario__apellidos'],
     },
 }
 
@@ -498,7 +502,7 @@ def _registrar_auditoria(request, cfg, accion, detalle, nivel='INFO'):
         return
     registrar_evento_auditoria(
         request,
-        modulo=f"Admin Desarrollador / {cfg['nombre']}",
+        modulo=f"Superusuario / {cfg['nombre']}",
         accion=accion,
         detalle=detalle,
         nivel=nivel,
@@ -580,7 +584,13 @@ def admin_sgr_crear(request, slug):
         form = _estilizar_formulario(FormClass(request.POST, request.FILES))
         if form.is_valid():
             obj = form.save()
-            _registrar_auditoria(request, cfg, f"Crear {cfg['nombre_singular']}", f"Se creó el registro: {obj}")
+            _registrar_auditoria(
+                request,
+                cfg,
+                f"Crear {cfg['nombre_singular']} (Superusuario)",
+                f"Superusuario (@{request.user.username}) creó el registro #{obj.pk}: {obj}",
+                nivel='INFO',
+            )
             messages.success(request, f"{cfg['nombre_singular']} creado exitosamente.")
             return redirect('admin_sgr_list', slug=slug)
         else:
@@ -608,8 +618,20 @@ def admin_sgr_editar(request, slug, pk):
     if request.method == 'POST':
         form = _estilizar_formulario(FormClass(request.POST, request.FILES, instance=obj))
         if form.is_valid():
+            campos_form = [c for c in form.fields.keys() if c != 'nueva_contrasena']
+            snapshot_antes = capturar_estado_objeto(obj, campos=campos_form)
+            clave_cambiada = bool(form.cleaned_data.get('nueva_contrasena'))
             obj_guardado = form.save()
-            _registrar_auditoria(request, cfg, f"Editar {cfg['nombre_singular']}", f"Se actualizó el registro #{pk}: {obj_guardado}")
+            resumen_diff = generar_resumen_cambios(
+                snapshot_antes, obj_guardado, campos=campos_form, clave_modificada=clave_cambiada
+            )
+            _registrar_auditoria(
+                request,
+                cfg,
+                f"Editar {cfg['nombre_singular']} (Superusuario)",
+                f"Registro #{pk} ({obj_guardado}) modificado por Superusuario (@{request.user.username}). {resumen_diff}",
+                nivel='ADVERTENCIA',
+            )
             messages.success(request, f"{cfg['nombre_singular']} actualizado exitosamente.")
             return redirect('admin_sgr_list', slug=slug)
         else:
@@ -637,7 +659,13 @@ def admin_sgr_eliminar(request, slug, pk):
         nombre_obj = str(obj)
         try:
             obj.delete()
-            _registrar_auditoria(request, cfg, f"Eliminar {cfg['nombre_singular']}", f"Se eliminó el registro #{pk}: {nombre_obj}")
+            _registrar_auditoria(
+                request,
+                cfg,
+                f"Eliminar {cfg['nombre_singular']} (Superusuario)",
+                f"Superusuario (@{request.user.username}) eliminó el registro #{pk}: {nombre_obj}",
+                nivel='ALERTA',
+            )
             messages.success(request, f"Registro '{nombre_obj}' eliminado correctamente.")
         except ProtectedError:
             messages.error(

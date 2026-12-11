@@ -53,18 +53,47 @@ def obtener_user_agent(request):
     return (request.META.get('HTTP_USER_AGENT') or '')[:255]
 
 
-def registrar_evento_auditoria(request, modulo, accion, detalle, usuario=None, nivel='INFO'):
+def _resolver_etiqueta_actor(request, usuario=None):
+    """Construye una etiqueta inequívoca del actor (incluyendo siempre al Superusuario)."""
+    req_user = getattr(request, 'user', None) if request is not None else None
+    if req_user is not None and getattr(req_user, 'is_authenticated', False):
+        if req_user.is_superuser:
+            if usuario is not None:
+                return f"{usuario.nombre_completo} (Superusuario · @{req_user.username})"
+            nombre_u = req_user.get_full_name().strip()
+            if nombre_u:
+                return f"{nombre_u} (Superusuario · @{req_user.username})"
+            return f"Superusuario (@{req_user.username})"
+        if usuario is not None:
+            return usuario.nombre_completo
+        nombre_u = req_user.get_full_name().strip()
+        return nombre_u or f"@{req_user.username}"
+
+    if usuario is not None:
+        try:
+            if usuario.user.is_superuser:
+                return f"{usuario.nombre_completo} (Superusuario · @{usuario.user.username})"
+        except Exception:
+            pass
+        return usuario.nombre_completo
+    return 'Sistema'
+
+
+def registrar_evento_auditoria(request, modulo, accion, detalle, usuario=None, nivel='INFO', actor_etiqueta=None):
     """
-    Registra un evento forense inmutable en BitacoraAuditoria incluyendo IP de origen,
-    User-Agent y nivel de severidad (Ley N° 21.663 / Ley N° 21.459).
+    Registra un evento forense inmutable en BitacoraAuditoria incluyendo actor explícito
+    (incluyendo Superusuario), IP de origen, User-Agent y nivel de severidad (Ley N° 21.663 / Ley N° 21.459).
     """
     from .models import BitacoraAuditoria
 
     if usuario is None and request is not None and getattr(request, 'user', None) and request.user.is_authenticated:
         usuario = getattr(request.user, 'funcionario', None)
 
+    etiqueta = (actor_etiqueta or _resolver_etiqueta_actor(request, usuario=usuario) or 'Sistema')[:160]
+
     return BitacoraAuditoria.objects.create(
         usuario=usuario,
+        actor_etiqueta=etiqueta,
         modulo=modulo[:80],
         accion=accion[:120],
         detalle=detalle,
@@ -72,6 +101,78 @@ def registrar_evento_auditoria(request, modulo, accion, detalle, usuario=None, n
         user_agent=obtener_user_agent(request),
         nivel=nivel,
     )
+
+
+CAMPOS_SENSIBLES_AUDITORIA = {
+    'password', 'nueva_contrasena', 'codigo_recuperacion', 'codigo_mfa',
+    'tutoriales_vistos', 'last_login',
+}
+
+
+def _formatear_valor_auditoria(val):
+    if val is None or val == '':
+        return 'vacío'
+    if isinstance(val, bool):
+        return 'Sí' if val else 'No'
+    if hasattr(val, 'strftime'):
+        try:
+            if hasattr(val, 'hour'):
+                return val.strftime('%d/%m/%Y %H:%M')
+            return val.strftime('%d/%m/%Y')
+        except Exception:
+            pass
+    txt = str(val).strip()
+    if len(txt) > 65:
+        txt = txt[:62] + '...'
+    return txt
+
+
+def capturar_estado_objeto(obj, campos=None):
+    """Captura un snapshot seguro de los valores actuales de un modelo antes de editarlo."""
+    snapshot = {}
+    if obj is None or obj.pk is None:
+        return snapshot
+    meta = obj._meta
+    nombres_campos = list(campos) if campos is not None else [
+        f.name for f in meta.concrete_fields
+    ] + [f.name for f in meta.many_to_many]
+
+    for nombre in nombres_campos:
+        if nombre in CAMPOS_SENSIBLES_AUDITORIA:
+            continue
+        try:
+            field = meta.get_field(nombre)
+        except Exception:
+            continue
+        if getattr(field, 'many_to_many', False):
+            try:
+                vals = sorted(str(x) for x in getattr(obj, nombre).all())
+                snapshot[nombre] = ', '.join(vals) if vals else 'ninguno'
+            except Exception:
+                snapshot[nombre] = ''
+        else:
+            display_fn = getattr(obj, f'get_{nombre}_display', None)
+            try:
+                val = display_fn() if callable(display_fn) else getattr(obj, nombre, None)
+            except Exception:
+                val = getattr(obj, f'{nombre}_id', None)
+            snapshot[nombre] = _formatear_valor_auditoria(val)
+    return snapshot
+
+
+def generar_resumen_cambios(snapshot_antes, obj_despues, campos=None, clave_modificada=False):
+    """Compara el snapshot previo con el objeto guardado y retorna un resumen legible de cambios."""
+    snapshot_despues = capturar_estado_objeto(obj_despues, campos=campos)
+    diffs = []
+    for campo, val_antes in snapshot_antes.items():
+        val_desp = snapshot_despues.get(campo, 'vacío')
+        if val_antes != val_desp:
+            diffs.append(f"{campo}: '{val_antes}' → '{val_desp}'")
+    if clave_modificada:
+        diffs.append("contraseña: [actualizada]")
+    if not diffs:
+        return "Sin cambios en valores de campos."
+    return "Cambios: " + "; ".join(diffs)
 
 
 MAX_INTENTOS_IP = 10

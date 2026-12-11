@@ -13,11 +13,11 @@
             <a href="{% url 'exportar_reporte_csv' %}?tipo=actividades" class="btn-muni text-decoration-none">
                 <i class="bi bi-file-earmark-spreadsheet-fill me-1"></i>Reporte Actividades (CSV)
             </a>
-            <a href="{% url 'exportar_reporte_csv' %}?tipo=bitacora" class="btn-muni-outline text-decoration-none">
+            <a href="{% url 'exportar_reporte_csv' %}?tipo=bitacora{% if fecha_desde %}&fecha_desde={{ fecha_desde }}{% endif %}{% if fecha_hasta %}&fecha_hasta={{ fecha_hasta }}{% endif %}{% if modulo_filtro %}&modulo={{ modulo_filtro|urlencode }}{% endif %}" class="btn-muni-outline text-decoration-none">
                 <i class="bi bi-shield-check me-1"></i>Bitácora Auditoría (CSV)
             </a>
             {% if es_admin_seguridad %}
-            <a href="{% url 'exportar_reporte_csv' %}?tipo=incidentes_anci" class="btn btn-sm btn-dark fw-semibold d-inline-flex align-items-center px-3 text-decoration-none" title="Exportar informe técnico de alertas e incidentes (Ley N° 21.663 - ANCI / CSIRT)">
+            <a href="{% url 'exportar_reporte_csv' %}?tipo=incidentes_anci{% if fecha_desde %}&fecha_desde={{ fecha_desde }}{% endif %}{% if fecha_hasta %}&fecha_hasta={{ fecha_hasta }}{% endif %}" class="btn btn-sm btn-dark fw-semibold d-inline-flex align-items-center px-3 text-decoration-none" title="Exportar informe técnico de alertas e incidentes (Ley N° 21.663 - ANCI / CSIRT)">
                 <i class="bi bi-shield-exclamation me-1 text-warning"></i>Informe Incidentes ANCI (CSV)
             </a>
             {% endif %}
@@ -122,21 +122,58 @@
     <!-- Bitácora de Auditoría -->
     <div class="col-lg-7">
         <div class="muni-card h-100" data-tour="rep-bitacora">
-            <h6 class="fw-bold mb-3" style="color: var(--muni-granate);">
-                <i class="bi bi-journal-text me-2"></i>Bitácora de Seguridad y Auditoría del Sistema
-            </h6>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <h6 class="fw-bold mb-0" style="color: var(--muni-granate);">
+                    <i class="bi bi-journal-text me-2"></i>Bitácora de Seguridad y Auditoría del Sistema
+                </h6>
+                <span class="badge bg-light text-dark border small">
+                    {{ total_bitacora_filtrada }} evento{{ total_bitacora_filtrada|pluralize }}
+                    {% if fecha_desde and fecha_hasta %}
+                        · {{ fecha_desde }} a {{ fecha_hasta }}
+                    {% elif fecha_desde %}
+                        · Día {{ fecha_desde }}
+                    {% elif fecha_hasta %}
+                        · Hasta {{ fecha_hasta }}
+                    {% endif %}
+                </span>
+            </div>
 
-            <form method="get" class="row g-2 mb-3 pb-3 border-bottom">
+            <form method="get" class="row g-2 mb-3 pb-3 border-bottom align-items-end">
                 <div class="col-md-7">
-                    <input type="text" id="buscadorBitacora" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Filtrar por funcionario, acción o detalle..." oninput="filtrarBitacora()">
+                    <label class="form-label mb-1 text-muted" style="font-size: 0.7rem; font-weight: 700;">Buscar en bitácora</label>
+                    <input type="text" id="buscadorBitacora" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Usuario, Superusuario, acción, IP o detalle..." oninput="filtrarBitacora()">
                 </div>
                 <div class="col-md-5">
+                    <label class="form-label mb-1 text-muted" style="font-size: 0.7rem; font-weight: 700;">Módulo</label>
                     <select name="modulo" class="form-select form-select-sm" onchange="this.form.submit()">
                         <option value="">Todos los módulos</option>
                         {% for mod in modulos_disponibles %}
                             <option value="{{ mod }}" {% if modulo_filtro == mod %}selected{% endif %}>{{ mod }}</option>
                         {% endfor %}
                     </select>
+                </div>
+                <div class="col-sm-4">
+                    <label class="form-label mb-1 text-muted" style="font-size: 0.7rem; font-weight: 700;"><i class="bi bi-calendar-event me-1 text-danger"></i>Día / Desde</label>
+                    <input type="date" name="fecha_desde" value="{{ fecha_desde }}" class="form-control form-control-sm" title="Seleccione un día específico o inicio de rango" onchange="this.form.submit()">
+                </div>
+                <div class="col-sm-4">
+                    <label class="form-label mb-1 text-muted" style="font-size: 0.7rem; font-weight: 700;">Hasta <span class="fw-normal">(opcional)</span></label>
+                    <input type="date" name="fecha_hasta" value="{{ fecha_hasta }}" class="form-control form-control-sm" title="Déjelo vacío para filtrar solo el día elegido en 'Día / Desde'" onchange="this.form.submit()">
+                </div>
+                <div class="col-sm-4 d-flex gap-1">
+                    <a href="{% url 'reportes_bitacora' %}?fecha_desde={{ hoy_iso }}{% if modulo_filtro %}&modulo={{ modulo_filtro|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
+                       class="btn btn-sm btn-outline-danger flex-fill fw-semibold" style="font-size: 0.74rem;" title="Ver solo eventos de hoy">
+                        Hoy
+                    </a>
+                    <a href="{% url 'reportes_bitacora' %}?fecha_desde={{ hace_7_dias_iso }}&fecha_hasta={{ hoy_iso }}{% if modulo_filtro %}&modulo={{ modulo_filtro|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
+                       class="btn btn-sm btn-outline-secondary flex-fill fw-semibold" style="font-size: 0.74rem;" title="Últimos 7 días">
+                        7 días
+                    </a>
+                    {% if fecha_desde or fecha_hasta or modulo_filtro or q %}
+                    <a href="{% url 'reportes_bitacora' %}" class="btn btn-sm btn-light border" style="font-size: 0.74rem;" title="Limpiar todos los filtros">
+                        <i class="bi bi-x-lg"></i>
+                    </a>
+                    {% endif %}
                 </div>
             </form>
 
@@ -157,7 +194,14 @@
                                     <div>{{ b.fecha_hora|date:"d/m/Y H:i" }}</div>
                                     {% if b.ip_origen %}<small class="text-muted" style="font-size:0.7rem;"><i class="bi bi-hdd-network me-1"></i>{{ b.ip_origen }}</small>{% endif %}
                                 </td>
-                                <td class="fw-semibold small">{{ b.usuario.nombre_completo|default:"Sistema" }}</td>
+                                <td class="fw-semibold small">
+                                    {% if 'Superusuario' in b.autor_display %}
+                                        <span class="badge bg-dark text-warning mb-1" style="font-size: 0.65rem;"><i class="bi bi-shield-lock-fill me-1"></i>Superusuario</span>
+                                        <div style="font-size: 0.78rem;">{{ b.autor_display }}</div>
+                                    {% else %}
+                                        {{ b.autor_display }}
+                                    {% endif %}
+                                </td>
                                 <td>
                                     {% if b.nivel == 'CRITICO' %}<span class="badge bg-danger d-block mb-1">CRÍTICO</span>
                                     {% elif b.nivel == 'ALERTA' %}<span class="badge bg-warning text-dark d-block mb-1">ALERTA</span>

@@ -83,7 +83,7 @@
                     <div class="fw-semibold text-dark">{{ act.accion }}</div>
                     <div class="text-muted" style="font-size: 0.76rem;">{{ act.detalle|truncatechars:85 }}</div>
                     <small class="text-secondary" style="font-size: 0.72rem;">
-                        <i class="bi bi-person me-1"></i>{{ act.usuario.nombre_completo|default:"Sistema" }}
+                        <i class="bi bi-person me-1"></i>{{ act.autor_display }}
                     </small>
                 </div>
                 {% empty %}
