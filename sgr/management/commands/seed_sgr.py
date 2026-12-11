@@ -14,41 +14,22 @@ class Command(BaseCommand):
     def handle(self, *args, **kwargs):
         self.stdout.write("Inicializando base de datos municipal SGR...")
 
-        # 1. Roles del sistema
-        roles_dict = {}
-        for cod, _ in Rol.ROLES_SISTEMA:
-            rol_obj, _ = Rol.objects.get_or_create(nombre=cod)
-            roles_dict[cod] = rol_obj
+        # 1, 2 y 3. Sincronizar Roles, Cargos, Delegaciones y Territorios oficiales desde código
+        from sgr.catalogo_institucional import sincronizar_catalogos_institucionales
+        sincronizar_catalogos_institucionales()
 
-        # 2. Cargos oficiales del Descriptor de Funciones Municipal
-        cargos_nombres = [
-            'Delegado Municipal',
-            'Gestor Social',
-            'Apoyo Administrativo',
-            'Territorial Organizaciones Comunitarias',
-            'Gestor de Compras y Proyectos',
-            'Gestión y Planificación',
-            'Coordinador de Servicios Comunitarios',
-        ]
-        cargos_dict = {}
-        for nombre in cargos_nombres:
-            c_obj, _ = Cargo.objects.get_or_create(nombre=nombre)
-            cargos_dict[nombre] = c_obj
+        roles_dict = {r.nombre: r for r in Rol.objects.all()}
+        cargos_dict = {c.nombre: c for c in Cargo.objects.all()}
+        if 'Territorial Organizaciones Comunitarias' not in cargos_dict and 'Encargado de Organizaciones Comunitarias' in cargos_dict:
+            cargos_dict['Territorial Organizaciones Comunitarias'] = cargos_dict['Encargado de Organizaciones Comunitarias']
 
-        # 3. Delegaciones de La Serena y sus Territorios
-        del_companias, _ = Delegacion.objects.get_or_create(
-            nombre='Compañías', defaults={'direccion': 'Esmeralda 2422, Las Compañías'}
-        )
-        del_rural, _ = Delegacion.objects.get_or_create(
-            nombre='Rural', defaults={'direccion': 'Ruta D-205, Algarrobito'}
-        )
-        del_avmar, _ = Delegacion.objects.get_or_create(
-            nombre='Avenida del Mar', defaults={'direccion': 'Av. del Mar 2500'}
-        )
+        del_companias = Delegacion.objects.get(nombre='Las Compañías')
+        del_rural = Delegacion.objects.get(nombre='Rural')
+        del_avmar = Delegacion.objects.get(nombre='Avenida del Mar')
 
-        ter_centro, _ = Territorio.objects.get_or_create(nombre='Las Compañías Centro', delegacion=del_companias)
-        ter_olivar, _ = Territorio.objects.get_or_create(nombre='El Olivar / La Varilla', delegacion=del_companias)
-        ter_lambert, _ = Territorio.objects.get_or_create(nombre='Pueblo de Lambert', delegacion=del_rural)
+        ter_centro = Territorio.objects.filter(delegacion=del_companias, nombre='Las Compañías Centro').first()
+        ter_olivar = Territorio.objects.filter(delegacion=del_companias, nombre='El Olivar').first()
+        ter_lambert = Territorio.objects.filter(delegacion=del_rural, nombre='Lambert').first()
 
         # 4. Usuarios y Funcionarios Reales para Login (Contraseña: muni2026)
         usuarios_seed = [

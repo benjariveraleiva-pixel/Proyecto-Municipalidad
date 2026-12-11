@@ -4,7 +4,8 @@ from django.contrib.auth.models import User
 from .security_utils import validar_archivo_seguro, EXTENSIONES_EVIDENCIA, EXTENSIONES_PDF
 from .models import (
     AsignacionMeta, Actividad, TuboCarta, Vecino,
-    JuntaVecinos, Hito, Funcionario, Rol, Evidencia
+    JuntaVecinos, Hito, Funcionario, Rol, Evidencia,
+    Delegacion, Territorio, Cargo
 )
 
 
@@ -31,6 +32,7 @@ class CompromisoTuboForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['responsable_tubo'].queryset = Funcionario.objects.filter(estado='ACTIVO', user__is_superuser=False).order_by('nombres')
+        self.fields['territorio'].queryset = Territorio.objects.filter(activo=True).select_related('delegacion').order_by('delegacion__nombre', 'nombre')
 
     class Meta:
         model = Actividad
@@ -103,6 +105,7 @@ class TuboCartaForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['delegacion'].queryset = Delegacion.objects.filter(activa=True).order_by('nombre')
         self.fields['responsable_seguimiento'].queryset = Funcionario.objects.filter(estado='ACTIVO', user__is_superuser=False).order_by('nombres')
         self.fields['asunto'].required = False
         self.fields['materia'].required = False
@@ -158,7 +161,7 @@ class VecinoForm(forms.ModelForm):
             'telefono': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '+569...'}),
             'correo': forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'Opcional (correo@ejemplo.cl)'}),
             'direccion': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej: Av. Francisco de Aguirre 450, La Serena', 'required': True}),
-            'territorio': forms.Select(attrs={'class': 'form-select'}),
+            'territorio': forms.Select(attrs={'class': 'form-select', 'data-sgr-live-select': 'true', 'data-placeholder': 'Buscar territorio o delegación...'}),
             'activo': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'consentimiento_datos': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'bloqueo_datos': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
@@ -166,6 +169,7 @@ class VecinoForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['territorio'].queryset = Territorio.objects.filter(activo=True).select_related('delegacion').order_by('delegacion__nombre', 'nombre')
         self.fields['correo'].required = False
         self.fields['correo'].label = "Correo (Opcional)"
         self.fields['direccion'].required = True
@@ -179,14 +183,19 @@ class VecinoForm(forms.ModelForm):
 
 
 class JuntaVecinosForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['delegacion'].queryset = Delegacion.objects.filter(activa=True).order_by('nombre')
+        self.fields['territorio'].queryset = Territorio.objects.filter(activo=True).select_related('delegacion').order_by('delegacion__nombre', 'nombre')
+
     class Meta:
         model = JuntaVecinos
         fields = ['nombre', 'direccion', 'delegacion', 'territorio', 'fecha_constitucion', 'activa']
         widgets = {
             'nombre': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej: JJVV Las Violetas'}),
             'direccion': forms.TextInput(attrs={'class': 'form-control'}),
-            'delegacion': forms.Select(attrs={'class': 'form-select'}),
-            'territorio': forms.Select(attrs={'class': 'form-select'}),
+            'delegacion': forms.Select(attrs={'class': 'form-select', 'data-sgr-live-select': 'true', 'data-placeholder': 'Buscar delegación...'}),
+            'territorio': forms.Select(attrs={'class': 'form-select', 'data-sgr-live-select': 'true', 'data-placeholder': 'Buscar territorio o delegación...'}),
             'fecha_constitucion': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}),
             'activa': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
@@ -195,6 +204,8 @@ class JuntaVecinosForm(forms.ModelForm):
 class HitoForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['delegacion'].queryset = Delegacion.objects.filter(activa=True).order_by('nombre')
+        self.fields['territorio'].queryset = Territorio.objects.filter(activo=True).select_related('delegacion').order_by('delegacion__nombre', 'nombre')
         self.fields['responsables'].queryset = Funcionario.objects.filter(estado='ACTIVO', user__is_superuser=False).order_by('nombres')
 
     class Meta:
@@ -206,8 +217,8 @@ class HitoForm(forms.ModelForm):
             'periodicidad': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej: Anual'}),
             'fecha_inicio': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}),
             'fecha_termino': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}),
-            'delegacion': forms.Select(attrs={'class': 'form-select'}),
-            'territorio': forms.Select(attrs={'class': 'form-select'}),
+            'delegacion': forms.Select(attrs={'class': 'form-select', 'data-sgr-live-select': 'true', 'data-placeholder': 'Buscar delegación...'}),
+            'territorio': forms.Select(attrs={'class': 'form-select', 'data-sgr-live-select': 'true', 'data-placeholder': 'Buscar territorio o delegación...'}),
             'responsables': forms.SelectMultiple(attrs={'class': 'form-select'}),
             'estado': forms.Select(attrs={'class': 'form-select'}),
         }
@@ -235,6 +246,12 @@ class FuncionarioCreateForm(forms.ModelForm):
         widget=forms.SelectMultiple(attrs={'class': 'form-select', 'size': '4'}),
         help_text="Mantenga presionado Ctrl (o Cmd) para seleccionar múltiples roles."
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['cargo'].queryset = Cargo.objects.filter(activo=True).order_by('nombre')
+        self.fields['delegacion'].queryset = Delegacion.objects.filter(activa=True).order_by('nombre')
+        self.fields['roles'].queryset = Rol.objects.filter(activo=True).order_by('nombre')
 
     class Meta:
         model = Funcionario
@@ -269,6 +286,12 @@ class FuncionarioUpdateForm(forms.ModelForm):
         widget=forms.SelectMultiple(attrs={'class': 'form-select', 'size': '4'}),
         help_text="Mantenga presionado Ctrl (o Cmd) para seleccionar múltiples roles."
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['cargo'].queryset = Cargo.objects.filter(activo=True).order_by('nombre')
+        self.fields['delegacion'].queryset = Delegacion.objects.filter(activa=True).order_by('nombre')
+        self.fields['roles'].queryset = Rol.objects.filter(activo=True).order_by('nombre')
 
     class Meta:
         model = Funcionario
@@ -347,6 +370,7 @@ class ActividadRegistroForm(forms.ModelForm):
         self.fields['junta_solicitante'].empty_label = "--- Seleccione Junta de Vecinos ---"
         self.fields['junta_solicitante'].queryset = JuntaVecinos.objects.filter(activa=True).select_related('territorio').order_by('nombre')
         self.fields['solicitante_nombre'].required = False
+        self.fields['territorio'].queryset = Territorio.objects.filter(activo=True).select_related('delegacion').order_by('delegacion__nombre', 'nombre')
         self.fields['responsable_tubo'].required = False
         self.fields['responsable_tubo'].queryset = Funcionario.objects.filter(estado='ACTIVO', user__is_superuser=False).order_by('nombres')
 
@@ -422,6 +446,7 @@ class ActividadEditarForm(forms.ModelForm):
         self.fields['vecino_solicitante'].required = False
         self.fields['junta_solicitante'].required = False
         self.fields['vecino_solicitante'].queryset = Vecino.objects.filter(activo=True, anonimizado=False, bloqueo_datos=False).order_by('rut')
+        self.fields['territorio'].queryset = Territorio.objects.filter(activo=True).select_related('delegacion').order_by('delegacion__nombre', 'nombre')
         self.fields['junta_solicitante'].queryset = JuntaVecinos.objects.filter(activa=True).order_by('nombre')
         self.fields['responsable_tubo'].queryset = Funcionario.objects.filter(estado='ACTIVO', user__is_superuser=False).order_by('nombres')
 
